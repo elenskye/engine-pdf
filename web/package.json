@@ -1,6 +1,6 @@
 {
   "name": "@elenskye/engine-pdf-web",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "PDF.js 编辑状态、Engine PDF 查找结果与改动单",
   "private": true,
   "type": "module",

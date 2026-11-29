@@ -209,6 +209,13 @@ export class EditorViewer {
     this.#viewer.currentPageNumber = page;
   }
   zoom(scale: number | "page-fit" | "page-width"): void { this.#viewer.currentScaleValue = String(scale); }
+  /** 跳到物理页 page 上的一点（PDF 坐标）放在左上角（v0.10.0：接着上次读到的地方；PDF.js 的 `updateviewarea` 交的 location.top、left 就是这一点） */
+  goToPoint(page: number, at: { x?: number | null; y: number }): void {
+    if (!Number.isInteger(page) || page < 1 || page > (this.#pdf?.numPages ?? 0)) throw new RangeError("页码越界。");
+    if (!Number.isFinite(at.y)) return this.goToPage(page);
+    this.#findScrollPage = null;
+    this.#viewer.scrollPageIntoView({ pageNumber: page, destArray: [null, { name: "XYZ" }, Number.isFinite(at.x) ? at.x : null, at.y, null], allowNegativeOffset: true, ignoreDestinationZoom: true });
+  }
 
   /** 跳页亮框：跳到物理页 page，在那一页亮出几个框（PDF 坐标），和查找的高亮分开。
    *  options.scroll 滚到第一个框（或 options.at）居中；没有框只跳页。样式由 App 定：`.engine-pdf-spot` */

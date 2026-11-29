@@ -1,6 +1,6 @@
 # HANDOFF
 
-更新于 2026-11-29（Pith 1.2.0 第 5 期收尾：**v0.9.0 发了**，tag `v0.9.0`，没推）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
+更新于 2026-11-29（Pith 1.2.0 第 7 期：**v0.10.0 发了**，tag `v0.10.0`，没推；`v0.9.0` 站主已推）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
 
 > 准则（2026-11-29）：不再用云端开发，GUIDE 去掉了云端 Claude 那一方（总仓库 `docs/decisions/0014`），`CLAUDE.md`「二」「四」照新的重新生成。
 
@@ -27,6 +27,12 @@
 - 进程里第一次用识别模型要等 16–33 秒（系统的，引擎管不了）；查找的缓存只在进程里。
 - `/v3/converter` 偶尔报某个格式转不出来（`Processing`），过一会儿同样的内容能转；引擎不自己重试，App 决定。
 
+## v0.10.0（Pith 1.2.0 第 7 期，已发）
+
+- 站主在 Pith 第 7 期开工时定（提问）：HANDOFF 留下的标注问题这一期在引擎里做。只改 `web/`：`marks.ts`（拉大小 `onResize`、跨页 `acrossPages` / `continues`、文本框在页上写 `editText` / `onText`）、`viewer.ts`（`goToPoint`）、`web/tests/marks.test.mjs`（`resize`、`pagesOf`、`rectsOn`）。接口见 `CHANGELOG.md`「v0.10.0」。Rust 没动，版本号照规矩一起改（`Cargo.toml`、`src/lib.rs`、`web/package.json`）。
+- 都是加的、要 App 选用，不选和 v0.9.0 一样（Pomelo、Peck 不用 `AppMarks`）。
+- 验证：`./scripts/check.sh` 通过（见下「验证」）；Pith 的浏览器预览里试过：拖出文本框直接在页上写、Esc 存进库；选中文本框拖右下角手柄（左上不动、宽高跟着变、字还在）；跨两页选字点颜色存成一条（两页都画、点哪页都选中它）；关了阅读器再开回到页里同一个位置。**真 App（WKWebView）里在 Pith 第 7 期装正式版后点**。
+
 ## v0.9.0（Pith 1.2.0，已发）
 
 - 第 4 期（Pith 的会话直接改，总仓库 `decisions/0009`）：`web/src/marks.ts`（`AppMarks`）、`viewer.ts` 的 `spotlight` / `clearSpotlight` / `readOutline`、`web/tests/marks.test.mjs`。接口见 `CHANGELOG.md`「v0.9.0」、`docs/toolkit.md`。Rust 没动。
@@ -37,8 +43,8 @@
 ## 下一步
 
 - **Peck 1.4.0**：Peck 1.3.0 做完后在 Peck 仓库开工，钉 `v0.8.0`（`ROADMAP.md`「v0.4.0」；Mathpix 照新规矩）。
-- **推送**：站主推 `main` 和 tag `v0.9.0`（Pith 第 7 期改钉它之前要推）。
-- **Pith 1.2.0 第 6、7 期**：界面排查、真实验收；接的时候发现的毛病修补丁号（`v0.9.1`）。
+- **推送**：站主推 `main` 和 tag `v0.10.0`（Pith 1.2.0 钉它装正式版之前要推）。
+- **Pith 1.2.0 第 7 期**：真实验收；接的时候发现的毛病修补丁号（`v0.10.1`）。
 
 ## Mathpix 真跑
 

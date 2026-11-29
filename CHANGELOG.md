@@ -2,6 +2,14 @@
 
 记录各版本的公共接口变化和 App 升级事项。
 
+## v0.10.0（跟着 Pith 1.2.0 第 7 期）
+
+- **Web：标注拉大小**（`AppMarks` 的 `onResize`）：给了 `onResize`，选中的文本框、矩形、椭圆、手绘在四个角出手柄（`.engine-pdf-mark-handle`，`data-handle` 是屏幕上的 `nw` / `ne` / `sw` / `se`），直线、箭头在两头（`start` / `end`）；拖手柄对角不动（不翻过去，最小 4 pt），手绘照比例缩放；放手调 `onResize(id, { rects, points })`。鼠标停在手柄上时容器上标 `data-engine-mark-handle`（`nwse`、`nesw`、`point`），App 换光标。纯函数 `resize(mark, grip, to)` 导出（grip 是拖着的角的 PDF 坐标，或 `"start"` / `"end"`）。
+- **Web：文字标注跨页**（`acrossPages: true`）：开了以后 `selectionBox()` 也认跨页的选区（多交回 `last`：最后一页），`fromSelection(kind)` 的草稿把后面几页的框放在 `continues`（`AppMarkPart`：页、框、这一页的字），`selected` 是整段。`AppMark.continues` 让一个标注画在几页上、哪一页点都选中同一个 id。`pagesOf`、`rectsOn` 是纯函数。不开时和 v0.9.0 一样（跨页 null）。
+- **Web：文本框在页上写字**（`onText`、`editText(id)`、`editing`）：给了 `onText`，`editText(id)` 在页上那个框的位置出一个 `textarea.engine-pdf-mark-editor`（字号、行距、内边距和画出来的一样，`--engine-pdf-mark-color` 是标注的颜色，样式交给 App），双击文本框也会；失焦、Esc、⌘↩ 算写完，字改了调 `onText(id, text)`。打字时的 Delete、方向键不往外传。缩放、换成别的画图工具时先写完；换回「选择」不收起（App 建好文本框就换回选择）。
+- **Web：回到页里读到的地方**：`EditorViewer.goToPoint(page, { x, y })` 把那一页上的一点（PDF 坐标）放到左上角；PDF.js 的 `updateviewarea` 交的 `location.top`、`left` 就是这一点（Zotero 存阅读位置的样子）。
+- Rust 没改。原有接口和默认行为不变。**App 升级要改的**：没有；要用就接上面几样（Pith 1.2.0 第 7 期都接了）。
+
 ## v0.9.0（跟着 Pith 1.2.0）
 
 - **Web：标注交给 App 存**（`web/src/marks.ts`，Pith 第 4 期）：`AppMarks(viewer, { onCreate, onSelect, onMove })`。App 用 `setMarks` 交已有的标注（`AppMark`：物理页、PDF 坐标的框和线、CSS 颜色、文本框的字），套件画在页上（`.engine-pdf-marks` 的 SVG，样式交给 App）、能点选、能拖着挪（文字标注不挪）；十种工具（高亮、下划线、删除线、便签、文本框、手绘、矩形、椭圆、直线、箭头）画完交回草稿（`AppMarkDraft`，文字标注带选中的字），**不进 `Plan`、不写文件**，App 存好再 `setMarks`。`fromSelection(kind)`、`selectionBox()` 给 App 的浮动工具条用；`mergeLines`、`shift` 是纯函数。
