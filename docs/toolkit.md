@@ -88,6 +88,13 @@ cargo run --bin engine-pdf -- call pdf_mathpix '{"file":"samples/out/mixed.pdf",
 - **缓存**：查找按文件内容记住每页文字、字框和识别结果（约 64 MiB，进程内），同一份文件再查很快；84 页杂志第一次约 3.6 秒，第二次 0.5 秒。
 - **扫描件**：没有可搜索层的扫描页第一次查找要现做识别（每页约 0.5 秒；进程里第一次用识别模型要等 16–33 秒）。扫描书常查的，先用 `pdf_searchable` 存可搜索副本；只想查原文传 `ocr:false`。
 
+## Web：标注交给 App 存、跳页亮框、目录（v0.9.0）
+
+- `new AppMarks(viewer, { onCreate, onSelect, onMove })`：App 自己存标注（不进 `Plan`、不写文件）。`setMarks(marks)` 交全部（每次存好、改好、删好再交一次）；`setTool("select" | "highlight" | … | "arrow")`、`setStyle({ color, width, fontSize })`；`select(id, scroll)`。工具画完调 `onCreate(draft)`（物理页、PDF 坐标的框和线，文字标注带 `selected`），点选调 `onSelect(id)`，拖着挪了调 `onMove(id, { rects, points })`。浮动工具条：`selectionBox()` 给选区的位置，`fromSelection(kind)` 把选区做成草稿。样式由 App 定：`.engine-pdf-mark[data-kind]`、`[data-selected]`、`.engine-pdf-mark-fill`、`-note`、`-text`、`-outline`、`-draft`；SVG 里的颜色是 `currentColor`（`AppMark.color`）。
+- `viewer.spotlight(page, rects, { scroll: true })`：跳到物理页、亮出几个框（App 的引用回原文用），样式 `.engine-pdf-spot`；`clearSpotlight()`。
+- `readOutline(viewer.document)`：PDF 自己的目录，目标解析成物理页码；只看的缩略图用 `renderThumbnail(document, { source: 0, page, rotate: 0 }, canvas, side)`。
+- 用 Pith 的 `.page` 这类全局类名的 App 注意：PDF.js 的页也叫 `.page`，App 的样式会套上去（Pith 在阅读器的样式里还原）。
+
 ## Web 阅读器查找
 
 - 给 `EditorViewer` 传 `search(query, signal)`，交回 `pdf_find` 的 `Output.data`（`Found<Location>`）。`signal` 取消时停掉本机查找（接到 `Cancel`）。没传 `search` 时 App 把查找控件设为不可用。

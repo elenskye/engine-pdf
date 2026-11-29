@@ -1,6 +1,6 @@
 # HANDOFF
 
-更新于 2026-11-29（只改了计划：v0.9.0 接 Pith）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
+更新于 2026-11-29（Pith 1.2.0 第 4 期：Web 套件补了「标注交给 App 存」「跳页亮框」「只看的目录」，提交了、没打 tag，第 5 期收尾打 `v0.9.0`）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
 
 ## 这一版（v0.8.0）
 
@@ -24,6 +24,13 @@
 - Vision 偶尔丢字（样本扫描页把「北面的山脊」读成「北面山脊」），`find` 整句就找不到那一处。
 - 进程里第一次用识别模型要等 16–33 秒（系统的，引擎管不了）；查找的缓存只在进程里。
 - `/v3/converter` 偶尔报某个格式转不出来（`Processing`），过一会儿同样的内容能转；引擎不自己重试，App 决定。
+
+## v0.9.0 进行中（Pith 1.2.0）
+
+- 第 4 期（Pith 的会话直接改，总仓库 `decisions/0009`）：`web/src/marks.ts`（`AppMarks`）、`viewer.ts` 的 `spotlight` / `clearSpotlight` / `readOutline`、`web/tests/marks.test.mjs`。接口见 `CHANGELOG.md`「v0.9.0」、`docs/toolkit.md`。Rust 没动。
+- 验证：`./scripts/check.sh` 通过（三种配置的测试和 Clippy、Web 检查和 6 个测试）；在 Pith 的阅读器里（浏览器模拟）点选、画、挪、亮框、查找、目录、缩略图都试过。
+- Pith 用 `link:` 指本机的 `web/`（它的 `scripts/engine-web.sh` 在源文件比 `dist/` 新时编译）；第 7 期改钉 tag。
+- 第 5 期：整理页面、表单、签名、密码进 Pith 的阅读器，接的时候发现的毛病在这里修，收尾打 `v0.9.0`。
 
 ## 下一步
 

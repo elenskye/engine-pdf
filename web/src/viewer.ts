@@ -48,6 +48,29 @@ export interface FindState {
   result: FindResult | null;
 }
 
+/** PDF 目录的一项：解析好的物理页码（解析不了是 null） */
+export interface OutlineEntry { title: string; page: number | null; children: OutlineEntry[] }
+
+/** 读 PDF 自己的目录（只看的用法：左边一栏点了跳页）。目标是命名目的地、页引用都解析成物理页码 */
+export async function readOutline(pdf: PDFDocumentProxy): Promise<OutlineEntry[]> {
+  type Raw = { title: string; dest: unknown; items?: Raw[] };
+  const items = (await pdf.getOutline() ?? []) as Raw[];
+  const page = async (dest: unknown): Promise<number | null> => {
+    try {
+      const d = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
+      if (!Array.isArray(d) || d[0] == null) return null;
+      const ref = d[0];
+      const index = typeof ref === "number" ? ref : await pdf.getPageIndex(ref);
+      return index + 1;
+    } catch {
+      return null;
+    }
+  };
+  const walk = async (list: Raw[]): Promise<OutlineEntry[]> =>
+    Promise.all(list.map(async i => ({ title: i.title, page: await page(i.dest), children: await walk(i.items ?? []) })));
+  return walk(items);
+}
+
 export type NativeTool = "select" | "highlight" | "textBox" | "ink" | "image" | "signature";
 type NativeStyle = { color?: string; opacity?: number; width?: number; fontSize?: number };
 export type SignatureInput =
@@ -93,6 +116,9 @@ export class EditorViewer {
   #findIndex = -1;
   #findScrollPage: number | null = null;
   #findLayers = new Map<number, HTMLDivElement>();
+  #spot: { page: number; rects: Rect[] } | null = null;
+  #spotScroll: Rect | null | undefined = undefined;
+  #spotLayer: HTMLDivElement | null = null;
 
   constructor(options: ViewerOptions) {
     this.container = options.container;
@@ -138,6 +164,10 @@ export class EditorViewer {
     this.events.on("scalechanging", ({ scale }: { scale: number }) => options.onScale?.(scale), { signal });
     for (const name of ["pagerender", "pagerendered"]) {
       this.events.on(name, ({ pageNumber }: { pageNumber: number }) => {
+        if (this.#spot?.page === pageNumber) {
+          this.#drawSpot();
+          if (this.#spotScroll !== undefined) this.#scrollToSpot();
+        }
         if (!this.#findResult?.hits.length) return;
         this.#drawFindPage(pageNumber);
         if (this.#findScrollPage === pageNumber) this.#scrollToFind();
@@ -179,6 +209,74 @@ export class EditorViewer {
     this.#viewer.currentPageNumber = page;
   }
   zoom(scale: number | "page-fit" | "page-width"): void { this.#viewer.currentScaleValue = String(scale); }
+
+  /** 跳页亮框：跳到物理页 page，在那一页亮出几个框（PDF 坐标），和查找的高亮分开。
+   *  options.scroll 滚到第一个框（或 options.at）居中；没有框只跳页。样式由 App 定：`.engine-pdf-spot` */
+  spotlight(page: number, rects: readonly Rect[], options: { scroll?: boolean; at?: Rect } = {}): void {
+    if (!Number.isInteger(page) || page < 1 || page > (this.#pdf?.numPages ?? 0)) throw new RangeError("页码越界。");
+    this.#spot = rects.length ? { page, rects: rects.map(r => ({ ...r })) } : this.#spot && this.#spot.page === page ? this.#spot : null;
+    this.#drawSpot();
+    if (options.scroll ?? true) {
+      this.#spotScroll = options.at ?? rects[0] ?? null;
+      this.#spotPage = page;
+      this.#scrollToSpot();
+    }
+  }
+
+  clearSpotlight(): void {
+    this.#spot = null;
+    this.#spotScroll = undefined;
+    this.#spotLayer?.remove();
+    this.#spotLayer = null;
+  }
+
+  #spotPage = 0;
+
+  #scrollToSpot(): void {
+    const at = this.#spotScroll;
+    const page = this.#spotPage;
+    if (at === undefined || !page) return;
+    if (at && !this.#viewer.getPageView(page - 1)?.pdfPage) {
+      this.#viewer.scrollPageIntoView({ pageNumber: page });
+      return;
+    }
+    this.#spotScroll = undefined;
+    this.#viewer.scrollPageIntoView({
+      pageNumber: page, ignoreDestinationZoom: true, center: "both",
+      destArray: at ? [null, { name: "XYZ" }, at.x + at.width / 2, at.y + at.height / 2, null] : undefined,
+    });
+  }
+
+  #drawSpot(): void {
+    this.#spotLayer?.remove();
+    this.#spotLayer = null;
+    const spot = this.#spot;
+    if (!spot) return;
+    const view = this.#viewer.getPageView(spot.page - 1);
+    if (!view?.pdfPage || !view.div.querySelector(".canvasWrapper")) return;
+    const doc = view.div.ownerDocument;
+    const layer = doc.createElement("div");
+    layer.className = "engine-pdf-spot-layer";
+    layer.setAttribute("aria-hidden", "true");
+    Object.assign(layer.style, { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "2" });
+    const { viewport } = view;
+    for (const { x, y, width, height } of spot.rects) {
+      const [left, top] = viewport.convertToViewportPoint(x, y);
+      const [right, bottom] = viewport.convertToViewportPoint(x + width, y + height);
+      const rect = doc.createElement("span");
+      rect.className = "engine-pdf-spot";
+      Object.assign(rect.style, {
+        position: "absolute",
+        left: `${100 * Math.min(left, right) / viewport.width}%`,
+        top: `${100 * Math.min(top, bottom) / viewport.height}%`,
+        width: `${100 * Math.abs(right - left) / viewport.width}%`,
+        height: `${100 * Math.abs(bottom - top) / viewport.height}%`,
+      });
+      layer.append(rect);
+    }
+    view.div.append(layer);
+    this.#spotLayer = layer;
+  }
   zoomBy(steps: number): void { this.#viewer.updateScale({ steps }); }
 
   async find(query: string, direction: "new" | "next" | "previous" = "new"): Promise<void> {
@@ -362,6 +460,7 @@ export class EditorViewer {
   }
 
   #reset(): void {
+    this.clearSpotlight();
     this.#clearFind();
     this.#notifyFind();
     this.#native = null;
