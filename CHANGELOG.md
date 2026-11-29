@@ -2,12 +2,13 @@
 
 记录各版本的公共接口变化和 App 升级事项。
 
-## v0.9.0（跟着 Pith 1.2.0，未发：第 5 期收尾打 tag）
+## v0.9.0（跟着 Pith 1.2.0）
 
 - **Web：标注交给 App 存**（`web/src/marks.ts`，Pith 第 4 期）：`AppMarks(viewer, { onCreate, onSelect, onMove })`。App 用 `setMarks` 交已有的标注（`AppMark`：物理页、PDF 坐标的框和线、CSS 颜色、文本框的字），套件画在页上（`.engine-pdf-marks` 的 SVG，样式交给 App）、能点选、能拖着挪（文字标注不挪）；十种工具（高亮、下划线、删除线、便签、文本框、手绘、矩形、椭圆、直线、箭头）画完交回草稿（`AppMarkDraft`，文字标注带选中的字），**不进 `Plan`、不写文件**，App 存好再 `setMarks`。`fromSelection(kind)`、`selectionBox()` 给 App 的浮动工具条用；`mergeLines`、`shift` 是纯函数。
 - **Web：跳页亮框**：`EditorViewer.spotlight(page, rects, { scroll, at })` 跳到物理页、亮出几个框（`.engine-pdf-spot`），和查找的高亮分开；`clearSpotlight()`。页面还没画出来时先跳页，画好再滚到框。
 - **Web：只看的目录**：`readOutline(pdf)` 把 PDF 自己的目录解析成物理页码（`OutlineEntry`，解析不了是 `null`）；缩略图照旧用 `renderThumbnail`。
-- 原有接口不变。**App 升级要改的**：没有；要用就接上面几样。
+- Pith 第 5 期（整理页面、表单、签名、密码）用的是已有的 `PageOrganizer`、`OutlineEditor`、`remapOutline`、`captureFields`、`EditorViewer.insertSignature` / `capture`、`edit::apply` 的 `Save`（`lock`、`remove_password`、`flatten`），没有新接口。接的时候记下的：`Lock` 的打开密码不能和权限密码相同（`InvalidPasswordOptions`），App 要「打开就要密码」时权限密码另给一个；有表单的文件调了页序要 `flatten`；PDF.js 编辑器的小工具条（签名旁边的「删掉」）没接 l10n，按钮提示是英文，样式变量 `--editor-toolbar-*` 由 App 定。
+- Rust 没改。原有接口不变。**App 升级要改的**：没有；要用就接上面几样。
 
 ## v0.8.0（跟着 Pomelo 1.2.0）
 

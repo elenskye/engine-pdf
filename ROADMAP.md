@@ -1,6 +1,6 @@
 # ROADMAP
 
-最新 tag 为 **v0.8.0**（Pomelo 1.2.0 接完：花钱的规矩和共用账本、转格式、页图画框）。接下来：Peck 1.4.0（v0.4.0 那一步，Peck 1.3.0 做完后开工）、Pith 1.2.0（v0.9.0，计划定了，见下）。
+最新 tag 为 **v0.9.0**（Pith 1.2.0 第 5 期收尾打：Web 套件补「标注交给 App 存」「跳页亮框」「只看的目录」）；Pith 1.2.0 还有第 6、7 期（界面、真实验收），第 7 期改钉这个 tag。接下来：Peck 1.4.0（v0.4.0 那一步，Peck 1.3.0 做完后开工）。
 
 分工见 `CLAUDE.md`「二」：Codex 实施每个 Phase，本机 Claude 审核、commit、打 tag。1.0.0 = 引擎完成 + 三个 App 都接上并通过验收；engine-core 1.0 同时冻结。
 
@@ -16,7 +16,7 @@
 | v0.6.0 | PDFium 级：可搜索扫描件、移动与删除文字图片、涂黑 | engine-pdf | 完成（tag `v0.6.0`） |
 | v0.7.0 | Agent 工具包（清单、调用入口、命令行、接线说明）+ `pdf_find`，钉 engine-core；人用的查找改走 find；开 PDFium 时补连字 | engine-pdf | 完成（tag `v0.7.0`） |
 | v0.8.0 | 接 Pomelo（Pomelo 1.2.0）：换掉 Pomelo 的 PDF 代码、扫描件进知识库、检索带页图、柚子用 `pdf_*` 工具、Pub2MD、见字如面拼 PDF | Pomelo 为主，引擎补 `mathpix::convert` 等 | 完成（tag `v0.8.0`） |
-| v0.9.0 | 接 Pith（Pith 1.2.0）：取字、扫描件识别、Mathpix、`pdf_*` 工具、编辑套件进阅读器；引擎补「标注交给 App 存」「跳页亮框」 | Pith 为主 | 计划定了（2026-11-29，Pith `docs/decisions/0042`） |
+| v0.9.0 | 接 Pith（Pith 1.2.0）：取字、扫描件识别、Mathpix、`pdf_*` 工具、编辑套件进阅读器；引擎补「标注交给 App 存」「跳页亮框」 | Pith 为主 | 引擎改动已发（tag `v0.9.0`，2026-11-29）；Pith 第 6、7 期接着做 |
 | v1.0.0 | 完成体：冻结接口（Rust 和 `web/`），三个 App 钉 v1.0.0，全量回归 | 全部 | 大纲 |
 
 每一版都是「新增功能」：分 Phase，只在最后一个 Phase 收尾时打 tag。App 那边每次接入是它自己的一个版本，程度到时问站主（Pomelo 已定 1.1.0）；引擎为接入补的改动跟着当期版本发。
@@ -101,7 +101,7 @@
 | 2 PDF 的字能搜 | 后台取字队列（`read`，逐页、能取消）；给模型 `pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_mathpix_quote`、`pdf_mathpix` | — |
 | 3 PDF 进知识库 | 段落块记物理页码和页标签；引用点开时 `pdf_find` 取框 | — |
 | 4 阅读器 | `web/` 套件的 `EditorViewer`、`EditorTools`、查找 | 「标注交给 App 存」：App 交已有标注画出来、能选中改，工具画完交回加改删事件（带选中的字），不进 `Plan`、不写文件；「跳页亮框」：跳到物理页、亮几个框，和查找高亮分开；目录、缩略图只看的用法 |
-| 5 整理、表单、签名、密码 | `organizer`、`outline`、`forms`、签名、保存选项的密码 | 接的时候发现的；收尾打 tag `v0.9.0` |
+| 5 整理、表单、签名、密码 ✓ | `organizer`、`outline`、`forms`、签名、保存选项的密码 | 没有要补的；收尾打了 tag `v0.9.0` |
 | 7 验收 | Pith 改钉 `v0.9.0`（站主先推引擎） | — |
 
 - 改名、删掉、改已有行为的接口先问站主（Pomelo 钉着 `v0.8.0`）；加的、修 Bug 直接做。

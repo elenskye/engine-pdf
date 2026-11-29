@@ -1,6 +1,6 @@
 # HANDOFF
 
-更新于 2026-11-29（Pith 1.2.0 第 4 期：Web 套件补了「标注交给 App 存」「跳页亮框」「只看的目录」，提交了、没打 tag，第 5 期收尾打 `v0.9.0`）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
+更新于 2026-11-29（Pith 1.2.0 第 5 期收尾：**v0.9.0 发了**，tag `v0.9.0`，没推）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
 
 > 准则（2026-11-29）：不再用云端开发，GUIDE 去掉了云端 Claude 那一方（总仓库 `docs/decisions/0014`），`CLAUDE.md`「二」「四」照新的重新生成。
 
@@ -27,17 +27,18 @@
 - 进程里第一次用识别模型要等 16–33 秒（系统的，引擎管不了）；查找的缓存只在进程里。
 - `/v3/converter` 偶尔报某个格式转不出来（`Processing`），过一会儿同样的内容能转；引擎不自己重试，App 决定。
 
-## v0.9.0 进行中（Pith 1.2.0）
+## v0.9.0（Pith 1.2.0，已发）
 
 - 第 4 期（Pith 的会话直接改，总仓库 `decisions/0009`）：`web/src/marks.ts`（`AppMarks`）、`viewer.ts` 的 `spotlight` / `clearSpotlight` / `readOutline`、`web/tests/marks.test.mjs`。接口见 `CHANGELOG.md`「v0.9.0」、`docs/toolkit.md`。Rust 没动。
-- 验证：`./scripts/check.sh` 通过（三种配置的测试和 Clippy、Web 检查和 6 个测试）；在 Pith 的阅读器里（浏览器模拟）点选、画、挪、亮框、查找、目录、缩略图都试过。
-- Pith 用 `link:` 指本机的 `web/`（它的 `scripts/engine-web.sh` 在源文件比 `dist/` 新时编译）；第 7 期改钉 tag。
-- 第 5 期：整理页面、表单、签名、密码进 Pith 的阅读器，接的时候发现的毛病在这里修，收尾打 `v0.9.0`。
+- 第 5 期（整理页面、表单、签名、密码）：用已有的 `PageOrganizer`、`OutlineEditor`、`captureFields`、`insertSignature`、`edit::apply` 的 `Save`，引擎没改；接的时候记下的几条写进了 `CHANGELOG.md`。收尾版本号改成 0.9.0（`Cargo.toml`、`web/package.json`），打 tag `v0.9.0`。
+- 验证：`./scripts/check.sh` 通过（见下）；在 Pith 的阅读器里（浏览器模拟）整理页面（转、插入、改目录）、填表、手写签名、密码 PDF 问密码都试过；Pith 的 Rust 测试用引擎的样本（`Form`、`Locked`、`TextEn`）核对了另存、烧平、去密码、设密码。
+- Pith 现在用 `link:` 指本机的 `web/`、`Cargo.toml` 钉 `v0.8.0`；第 7 期站主推了 `v0.9.0` 后改钉这个 tag。
 
 ## 下一步
 
 - **Peck 1.4.0**：Peck 1.3.0 做完后在 Peck 仓库开工，钉 `v0.8.0`（`ROADMAP.md`「v0.4.0」；Mathpix 照新规矩）。
-- **Pith 1.2.0（v0.9.0）**：计划定了（2026-11-29，`ROADMAP.md`「v0.9.0」、Pith `docs/decisions/0042`）：标注留在 Pith 的库里、套件补「标注交给 App 存」「跳页亮框」，在 Pith 第 4、5 期做，第 5 期收尾打 tag。等站主在 Pith 里说「进入下一期」。
+- **推送**：站主推 `main` 和 tag `v0.9.0`（Pith 第 7 期改钉它之前要推）。
+- **Pith 1.2.0 第 6、7 期**：界面排查、真实验收；接的时候发现的毛病修补丁号（`v0.9.1`）。
 
 ## Mathpix 真跑
 
