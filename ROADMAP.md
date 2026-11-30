@@ -1,8 +1,8 @@
 # ROADMAP
 
-最新 tag 为 **v0.10.0**（Pith 1.2.0 第 7 期打：Web 套件补标注拉大小、文字标注跨页、文本框在页上写字、回到页里读到的地方）；Pith 1.2.0 第 7 期钉这个 tag 装正式版。接下来：Peck 1.4.0 接本引擎，同一轮收成 **v1.0.0**（计划在 Peck 的 `docs/roadmap.md`）。
+最新 tag 为 **v1.0.0：完全体**（2026-11-30，跟着 Peck 1.4.0 Phase 4 打）。开发状态到此结束，之后在三个 App 使用中维护（不冻结接口，总仓库 `decisions/0015`）。还没收尾的：Peck 1.4.0 Phase 5 改钉 `v1.0.0`、装正式版；Pith、Pomelo 各开会话改钉（Peck 的 `docs/roadmap.md` Phase 6）。
 
-分工见 `CLAUDE.md`「二」：Codex 实施每个 Phase，本机 Claude 审核、commit、打 tag。1.0.0 = 引擎完成 + 三个 App 都接上并通过验收；engine-core 不一起冻结（总仓库 `decisions/0015`）。
+分工见 `CLAUDE.md`「二」：Codex 实施每个 Phase，本机 Claude 审核、commit、打 tag。1.0.0 = 完全体：引擎完成 + 三个 App 都接上并通过验收；开发状态到此结束，不冻结接口，之后在三个 App 使用中维护（总仓库 `decisions/0015`）。
 
 ## 版本表
 
@@ -11,14 +11,14 @@
 | v0.1.0 | 初始化、设计稿、Phase 计划 | engine-pdf | 完成 |
 | v0.2.0 | 本机读取：打开、取字、页标签、页图、拆页、分类、取消、样本 | engine-pdf | 完成（tag `v0.2.0`） |
 | v0.3.0 | 识别：Vision 本机 OCR、Mathpix | engine-pdf | 完成（tag `v0.3.0`） |
-| v0.4.0 | 接 Peck（Peck 1.4.0，照工具包接；brief 的首轮验收在这一版） | Peck 为主 | 引擎改动已发（tag `v0.4.0`）；Peck 1.4.0 计划写好（Peck `docs/roadmap.md`），等站主看过 |
+| v0.4.0 | 接 Peck（Peck 1.4.0，照工具包接；brief 的首轮验收在这一版） | Peck 为主 | 引擎改动已发（tag `v0.4.0`）；Peck 1.4.0 Phase 1–3 接好（`[patch]` 指本机），Phase 5 改钉 `v1.0.0` |
 | v0.5.0 | 页面与结构 + 预览级编辑：目录书签、页标签核对、页面管理、照片打包、拼 PDF、标注、表单、密码、PDF.js 编辑套件、试用页 | engine-pdf | 完成（tag `v0.5.2`） |
 | v0.6.0 | PDFium 级：可搜索扫描件、移动与删除文字图片、涂黑 | engine-pdf | 完成（tag `v0.6.0`） |
 | v0.7.0 | Agent 工具包（清单、调用入口、命令行、接线说明）+ `pdf_find`，钉 engine-core；人用的查找改走 find；开 PDFium 时补连字 | engine-pdf | 完成（tag `v0.7.0`） |
 | v0.8.0 | 接 Pomelo（Pomelo 1.2.0）：换掉 Pomelo 的 PDF 代码、扫描件进知识库、检索带页图、柚子用 `pdf_*` 工具、Pub2MD、见字如面拼 PDF | Pomelo 为主，引擎补 `mathpix::convert` 等 | 完成（tag `v0.8.0`） |
 | v0.9.0 | 接 Pith（Pith 1.2.0）：取字、扫描件识别、Mathpix、`pdf_*` 工具、编辑套件进阅读器；引擎补「标注交给 App 存」「跳页亮框」 | Pith 为主 | 引擎改动已发（tag `v0.9.0`，2026-11-29） |
 | v0.10.0 | Pith 1.2.0 第 7 期收尾：`AppMarks` 拉大小、文字标注跨页、文本框在页上写字；`EditorViewer.goToPoint` | Pith 为主 | 引擎改动已发（tag `v0.10.0`，2026-11-29）；Pith 钉它装 1.2.0 正式版 |
-| v1.0.0 | 完成体：冻结接口（Rust 和 `web/`），三个 App 钉 v1.0.0，全量回归；转格式失败重试一次 | Peck 1.4.0 的会话，Pith、Pomelo 各自改钉 | 计划（跟着 Peck 1.4.0） |
+| v1.0.0 | 完全体：三个 App 钉 v1.0.0，全量回归；转格式失败重试一次；之后只在使用中维护 | Peck 1.4.0 的会话，Pith、Pomelo 各自改钉 | 完成（tag `v1.0.0`，2026-11-30）；三家改钉在做 |
 
 每一版都是「新增功能」：分 Phase，只在最后一个 Phase 收尾时打 tag。App 那边每次接入是它自己的一个版本，程度到时问站主（Pomelo 已定 1.1.0）；引擎为接入补的改动跟着当期版本发。
 
@@ -42,14 +42,14 @@
 - **范围**（2026-11-27 定，11-29 确认不加）：Peck 给模型 `pdf_info`、`pdf_read`、`pdf_render`、`pdf_ocr`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_fields` 和 `pdf_mathpix_quote`、`pdf_mathpix`，替掉 `read_pdf`、`ocr_pdf`；工具名、说明用引擎原文，不覆盖。改文件的不给、不挂给 CLI、不开 `pdfium`。
 - **页图**：`max_images` 按 Peck 的模型窗口填（每 5 万 token 一张）；超出的页引擎写明怎么拿到图。
 - **Mathpix** 照花钱的规矩（`decisions/0023`）。真跑：DeepSeek 10 次尝试、Mathpix 一共 $0.05（含本引擎的真跑），记进 Peck 的账本。原定的「改前后各跑一轮 Peck 的评测」去掉（Peck 2026-11-29 定不做评测），对照只比读出来的字和页图。
-- **v1.0.0**（2026-11-29）：engine-core 不一起冻结，1.x 钉 engine-core 0.5.x（总仓库 `decisions/0015`）；1.0 前只修一条：`mathpix::convert` 转不出来时自己重试一次；盖字的扫描页留作已知问题；改名、删掉、改已有行为的接口审出来再问。Pith、Pomelo 在 `v1.0.0` 推上去后各开一个会话改钉、回归、装正式版；用户验收清单由 Claude 接管电脑代验，站主最后看。
+- **v1.0.0**（2026-11-29、11-30）：1.0 是完全体、不冻结接口，之后在使用中维护；engine-core 不跟着出 1.0，1.x 钉 engine-core 0.5.x（总仓库 `decisions/0015`）。1.0 前只修一条：`mathpix::convert` 转不出来时自己重试一次（转格式不扣费）；盖字的扫描页留作已知问题。Pith、Pomelo 在 `v1.0.0` 推上去后各开一个会话改钉、回归、装正式版；用户验收清单由 Claude 接管电脑代验，站主最后看。
 
 | Peck 的期 | 用到引擎的哪里 | 引擎要做的 |
 | --- | --- | --- |
 | 1 对照基线 | 旧 `read_pdf` 读 `samples` 和 `local/pdf` 的输出存 `local/runs/v1.0.0/` | 改钉 engine-core `v0.5.0` |
 | 2 换读取 | `toolkit_with_mathpix` 的 8 个只读工具（`Files`、`Cancel`、`Progress`、附件）；`web_fetch` 拿到的 PDF 用 `read` | — |
 | 3 换 Mathpix | `pdf_mathpix_quote`、`pdf_mathpix`：`prepare` → Peck 的审批卡片 → `approve` + `run`；`Ledger::At` / 共用账本；`FakeTransport::echo()` | — |
-| 4 v1.0.0 | — | `convert` 重试一次；审公共接口（Rust、`web/`、`tools/*.json`）；只读查三家没有残留的 PDF 实现；全量回归（`check.sh`、`local/checks/`、Mathpix 第 8 页）；代验 v0.7.0；文档定稿、CHANGELOG「v1.0.0」；打 tag `v1.0.0` |
+| 4 v1.0.0 | — | `convert` 重试一次；只读查三家没有残留的 PDF 实现；全量回归（`check.sh`、`local/checks/`、Mathpix 第 8 页）；代验 v0.7.0；文档定稿、CHANGELOG「v1.0.0」；打 tag `v1.0.0` |
 | 5 验收、收尾 | Peck 钉 `v1.0.0`，正式版四个场景 | 用户验收清单 v0.4.0 勾上 |
 | 6 完全体 | Pith、Pomelo 各自的会话改钉 `v1.0.0`（Pomelo 删掉自己的转格式重试） | 清单全勾，版本表 v1.0.0 改成完成 |
 
@@ -105,7 +105,7 @@
 
 ## 之后的版本
 
-v1.0.0 跟着 Peck 1.4.0 做（见上）。之后只加不改（1.x）；改名、删掉、改已有行为的要升 2.0，由站主定。
+v1.0.0 跟着 Peck 1.4.0 做（见上）。之后不排新版本，只在三个 App 使用中维护：修 Bug 升补丁号，App 要新东西时照 `CLAUDE.md`「三」，改名、删掉、改已有行为的先问站主。
 
 ## 用户验收清单
 
@@ -116,6 +116,6 @@ v1.0.0 跟着 Peck 1.4.0 做（见上）。之后只加不改（1.x）；改名�
 - [x] v0.5.0 页面和目录（2026-11-26 Claude 代验；修了试用页新目录项指向页底）。在试用页删一页、转一页、把另一份 PDF 插到中间，添加一项目录。用「预览」核对页序、旋转、目录及内部链接。
 - [x] v0.5.0 表单和密码（2026-11-26：Claude 验填值、「预览」要密码、去密码和烧平；站主在 Chrome 输密码后四个值都对。Edge 新版阅读器不显示加密表单的控件，是 Edge 的限制，站主定不处理）。
 - [x] v0.6.0（2026-11-27 Claude 代验）：试用页里拖动、删除、涂黑一篇真实论文，把中文扫描件转成可搜索副本；「预览」里搜得到扫描页的字、高亮落在原字上；全选复制涂黑副本，剪贴板里没有框里的字。
-- [ ] v0.7.0：在终端跑 `engine-pdf tools` 和几个 `call`（读一页、找一句中文、找扫描页上的字），看说明和结果读起来顺不顺；Mathpix 不加 `--yes` 只报价。在试用页查找条里搜，高亮落在对的字上（2026-11-27 Claude 已代跑一遍，见 `HANDOFF.md`）。
+- [x] v0.7.0（2026-11-30 Claude 代验，命令行 v1.0.0）：`tools` 列出 17 个工具；读 `text_zh` 第 1 页字对；繁体「東岸的薄霧漸漸散去」找到简体原文第 1 页、高亮整句；扫描页「quiet valley」本机识别找到第 2 页（新进程第一次加载识别模型约 30 秒）；Mathpix 第 8 页报价 $0.005、不用问；110 页不加 `--yes` 只交回报价和原因（「这一次预计 $0.550，超过 $0.5」），退出码 3，什么都没上传。
 - [ ] v0.8.0（Pomelo 1.2.0）：Pomelo 正式版里 ① 扫描 PDF 进知识库后能搜到、引用带页码，点回原文落在那一页 ② 柚子引用 PDF 段落时云端模型能说出那一页图表的内容，本地模型不给图 ③ 带 PDF 附件提问，柚子用 `pdf_*` 工具、引用的页码对 ④ Pub2MD 原页图和以前看起来一样（知网文件边缘少一截除外）⑤ 见字如面导出的 PDF 链接、目录、标题都在。
 - [ ] v0.9.0：Pith 里一条来自扫描论文的引用，点回去落在阅读器的同一页。

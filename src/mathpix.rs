@@ -178,6 +178,8 @@ pub struct Options {
     pub ledger: spend::Ledger,
     /// 记进账本的 App 名字（Peck、Pith、Pomelo）。
     pub app: String,
+    /// 转格式（`convert`）时 Mathpix 报某种格式转不出来，隔多久把这几种再交一次（只一次）；`Duration::ZERO` 不重试。
+    pub convert_retry_after: Duration,
 }
 
 /// 账本里本引擎的短名（`<底>/engine-pdf/…`）。
@@ -206,6 +208,7 @@ impl Default for Options {
             transport: Arc::new(UreqTransport::default()),
             ledger: spend::Ledger::Shared,
             app: String::new(),
+            convert_retry_after: Duration::from_secs(15),
         }
     }
 }

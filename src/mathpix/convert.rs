@@ -1,15 +1,17 @@
 //! 转格式：把 Mathpix Markdown 交给 `/v3/converter` 转成 Word、PDF、LaTeX、HTML 等，不重新识别。
 //! Mathpix 的价目表里没有这一项，当不收费：不报价、不问、不记账（`decisions/0024`）。
 //! MMD 里的图由 Mathpix 照链接去取，本机路径的图 App 先换成链接或拿掉。
+//! Mathpix 偶尔报某种格式转不出来，过一会儿同样的内容又能转：引擎隔 `Options::convert_retry_after` 把这几种再交一次
+//! （只一次；站主 2026-11-30 看过后台，转格式不扣费）。
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
 use super::job::{pause, remaining};
 use super::protocol::{json_response, response_error, transport_error, valid_id};
 use super::transport::valid_base;
-use super::{CONVERTER_PATH, Keys, MathpixErrorKind, Method, Options, Request};
+use super::{CONVERTER_PATH, Keys, MathpixError, MathpixErrorKind, Method, Options, Request};
 use crate::{Cancel, Error};
 
 /// 能要的格式（Mathpix 的写法，也是文件的后缀；zip 里带图）。
@@ -33,8 +35,61 @@ pub struct Converted {
 }
 
 /// 交上去、等每种格式转好（最多 `opts.max_wait`）、逐个下载。整次交不上去报 `Err`；某种格式没转成的
-/// 写在它自己的 `result` 里，别的照样交回。
+/// 写在它自己的 `result` 里，别的照样交回。Mathpix 报转不出来的那几种，隔 `opts.convert_retry_after` 再交一次
+/// （`Duration::ZERO` 不重试）；第二次还不行、或交不上去，交回第一次的结果。
 pub fn convert(
+    mmd: &str,
+    formats: &[&str],
+    keys: &Keys,
+    opts: &Options,
+    cancel: &Cancel,
+) -> Result<Vec<Converted>, Error> {
+    let mut out = once(mmd, formats, keys, opts, cancel)?;
+    let failed: Vec<&str> = out
+        .iter()
+        .filter(|c| {
+            matches!(
+                &c.result,
+                Err(Error::Mathpix(MathpixError {
+                    kind: MathpixErrorKind::Processing,
+                    ..
+                }))
+            )
+        })
+        .map(|c| c.format.as_str())
+        .collect();
+    if failed.is_empty() || opts.convert_retry_after.is_zero() {
+        return Ok(out);
+    }
+    wait(opts.convert_retry_after, cancel)?;
+    let again = match once(mmd, &failed, keys, opts, cancel) {
+        Ok(again) => again,
+        Err(Error::Cancelled) => return Err(Error::Cancelled),
+        Err(_) => return Ok(out),
+    };
+    for converted in again.into_iter().filter(|c| c.result.is_ok()) {
+        if let Some(slot) = out.iter_mut().find(|c| c.format == converted.format) {
+            *slot = converted;
+        }
+    }
+    Ok(out)
+}
+
+/// 等一会儿，按停马上停。
+fn wait(span: Duration, cancel: &Cancel) -> Result<(), Error> {
+    let start = Instant::now();
+    loop {
+        cancel.check()?;
+        let left = span.saturating_sub(start.elapsed());
+        if left.is_zero() {
+            return Ok(());
+        }
+        std::thread::sleep(left.min(Duration::from_millis(100)));
+    }
+}
+
+/// 交一次、等、下载。
+fn once(
     mmd: &str,
     formats: &[&str],
     keys: &Keys,

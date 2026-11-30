@@ -25,8 +25,10 @@ fn live_mathpix_mixed_page_8() -> Result<(), Box<dyn std::error::Error>> {
     let quote = mathpix::quote(&document, &[8])?;
     assert_eq!(quote.pages(), [8]);
     assert!(quote.usd() <= 0.005, "验收只上传一页。");
+    // 真花的钱记进所有 App 共用的账本，写明是引擎自己的验收。
     let options = Options {
         lines: true,
+        app: "engine-pdf（测试）".into(),
         ..Options::default()
     };
     let result = match mathpix::run(&document, &quote, &keys, &options, &Cancel::new(), &|_| {}) {

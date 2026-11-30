@@ -2,7 +2,7 @@
 
 Peck、Pith、Pomelo 共用的 Mac PDF 引擎。Rust 库负责读取、查找、识别和保存编辑结果，`web/` 提供无样式的 PDF.js 查找和编辑套件。界面、文件权限、业务数据、费用确认和记账由各 App 管理。
 
-> 最新 tag 为 **v0.7.0**。本地放在引擎总仓库 `personal-engine-studio/` 下，是独立的 Git 仓库。进度见 [ROADMAP.md](ROADMAP.md)，交接见 [HANDOFF.md](HANDOFF.md)。
+> 最新 tag 为 **v1.0.0：完全体**。Peck、Pith、Pomelo 都照工具包接上、删掉了各自的 PDF 实现，开发状态到此结束，之后在三个 App 使用中维护（不冻结接口，总仓库 `docs/decisions/0015`）。本地放在引擎总仓库 `personal-engine-studio/` 下，是独立的 Git 仓库。进度见 [ROADMAP.md](ROADMAP.md)，交接见 [HANDOFF.md](HANDOFF.md)。
 
 ## 能做什么
 
@@ -14,7 +14,7 @@ Peck、Pith、Pomelo 共用的 Mac PDF 引擎。Rust 库负责读取、查找、
 - **本机 OCR**：扫描页在本机用 macOS Vision 识别，断网也行；简体、繁体、英文，两栏、多栏按阅读顺序拼好，另给每行的置信度和位置。`read` 里开 `Ocr::auto()` 就会自动识别没有文字层的页。
 - **可搜索扫描件**：`searchable` 在选中的扫描页写入和原字对齐的不可见文字层，「预览」、PDF.js 里能搜、能选中复制。引擎再读时交回 `Content::SearchableText`（识别时排好的阅读顺序）。
 - **移动、删除文字和图片，涂黑**（feature `pdfium`）：`Document::objects` 列出页面对象，`edit::apply` 移动或删除文字和图片，或永久涂黑选定区域。只改那几条指令，别处原样保留，交文件前核对（`docs/decisions/0019`）。涂黑先在原内容上删，删不干净就整页画成图再抹黑、补回框外的搜索层（`0018`）。
-- **Mathpix**：公式、表格这类难页——先在本地报价（第几页、预计多少钱），App 确认后只拆出、上传这几页，结果映射回原页码，不管成败都删掉 Mathpix 那边的副本；可以分步续跑。`fake` feature 给测试和模拟模式用。
+- **Mathpix**：公式、表格这类难页——先在本地报价（第几页、预计多少钱），照花钱的规矩（一次超过 $0.5、算不出、或所有 App 24 小时合计超过 $5）才要 App 先问，然后只拆出、上传这几页，结果映射回原页码，不管成败都删掉 Mathpix 那边的副本；可以分步续跑。账本所有 App 共用、由引擎记。转格式（Word、PDF、LaTeX、HTML）不收费，某种格式转不出来时隔一会儿自己再交一次。`fake` feature 给测试和模拟模式用。
 - **编辑**：一张 `edit::Plan` 表达页面重排、插入、旋转、抽页、目录、链接、文档信息、标注（高亮、下划线、删除线、便签、文本框、绘图、形状、图片、链接）和表单值。`edit::apply` 返回新 PDF 字节，保存选项还支持烧平和设置或去掉密码。在原文件的对象上改：没动到的页面内容、页标签、表单、链接原样保留。
 - **新建**：`compose::images` 把照片打包成 PDF，`compose::assemble` 拼接 PDF 并附上目录、链接或文档信息。
 
@@ -22,11 +22,11 @@ Peck、Pith、Pomelo 共用的 Mac PDF 引擎。Rust 库负责读取、查找、
 
 ## App 怎么引用
 
-钉住已发布的 tag（`docs/decisions/0002`）。v0.7.0 对应以下配置。
+钉住已发布的 tag（`docs/decisions/0002`）。v1.0.0 对应以下配置。
 
 ```toml
 [dependencies]
-engine-pdf = { git = "https://github.com/elenskye/engine-pdf", tag = "v0.8.0" }
+engine-pdf = { git = "https://github.com/elenskye/engine-pdf", tag = "v1.0.0" }
 ```
 
 升级改 tag，回退改回上一个 tag。每版接口变化见 `CHANGELOG.md`。

@@ -332,7 +332,9 @@ Pomelo 上传 Word 用 `mathpix::submit_file(bytes, mime, estimated_pages, &keys
 
 共通：每个 App 的接入是它自己的一个版本（程度届时问站主），在它自己的仓库里改、守它自己的规矩；`Cargo.toml` 钉当时最新的 tag（`decisions/0002`）。给模型的 PDF 工具一律照工具包接（`docs/toolkit.md`）：工具名、结果格式用引擎的，要改说明、默认值、上限、确认方式按工具名覆盖；后台流水线（建索引、Pub2MD）用 Rust 接口。Phase 计划在 `ROADMAP.md`。**回退**两层：引擎有问题 → App 把 tag 改回上一版、发一个小版本；接入本身有问题 → 装回 App 的上一版正式版，或 `git revert` 接入那几笔 commit。不在 App 里留新旧两套的运行时开关（多一套就多一份要维护的重复实现）。
 
-### 4.1 Peck（1.4.0）
+### 4.1 Peck（1.4.0，已接）
+
+2026-11-30 照这张表接完：说明用引擎原文、不覆盖；`pdf_mathpix` 照花钱的规矩，要问时由 Peck 的审批卡片问。实际接法见 `docs/toolkit.md`「三个 App 接哪些」。
 
 | 入口 | 现在 | 换成 |
 | --- | --- | --- |

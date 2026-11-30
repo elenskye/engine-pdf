@@ -565,6 +565,7 @@ fn converts_mmd_with_the_fake_and_waits_for_files_not_ready_yet() {
     let options = Options {
         transport: fake.clone(),
         poll_interval: Duration::from_millis(1),
+        convert_retry_after: Duration::ZERO,
         ..quiet()
     };
     let out = mathpix::convert("Body", &["docx", "pdf"], &keys, &options, &cancel).unwrap();
@@ -585,6 +586,96 @@ fn converts_mmd_with_the_fake_and_waits_for_files_not_ready_yet() {
     );
     assert_eq!(sent["metadata"]["improve_mathpix"], false);
     assert_eq!(requests[4].path, "/v3/converter/conv-1.docx");
+}
+
+/// Mathpix 偶尔报某种格式转不出来（`decisions/0024`）：隔一会儿只把那几种再交一次，第二次转出来就换上；
+/// 第二次还不行，交回第一次的结果；按停马上停。
+#[test]
+fn a_format_mathpix_could_not_convert_is_sent_once_more() {
+    let keys = Keys::new("mock-id", "mock-key");
+    let cancel = Cancel::new();
+    let fake = Arc::new(FakeTransport::scripted([
+        reply(200, r#"{"conversion_id":"conv-1"}"#),
+        reply(
+            200,
+            r#"{"status":"completed","conversion_status":{"docx":{"status":"completed"},"pdf":{"status":"error"}}}"#,
+        ),
+        reply(200, b"PK\x03\x04docx".to_vec()),
+        reply(200, r#"{"conversion_id":"conv-2"}"#),
+        reply(
+            200,
+            r#"{"status":"completed","conversion_status":{"pdf":{"status":"completed"}}}"#,
+        ),
+        reply(200, b"%PDF-retry".to_vec()),
+    ]));
+    let options = Options {
+        transport: fake.clone(),
+        poll_interval: Duration::from_millis(1),
+        convert_retry_after: Duration::from_millis(5),
+        ..quiet()
+    };
+    let out = mathpix::convert("Body", &["docx", "pdf"], &keys, &options, &cancel).unwrap();
+    assert_eq!(out[0].result.as_ref().unwrap(), b"PK\x03\x04docx");
+    assert_eq!(out[1].result.as_ref().unwrap(), b"%PDF-retry");
+    let requests = fake.requests();
+    let sent: serde_json::Value = serde_json::from_slice(&requests[3].body).unwrap();
+    assert_eq!(requests[3].path, "/v3/converter");
+    assert_eq!(
+        sent["formats"],
+        serde_json::json!({"pdf": true}),
+        "只再交没转成的"
+    );
+    assert_eq!(requests[5].path, "/v3/converter/conv-2.pdf");
+
+    // 第二次还是转不出来：交回第一次的
+    let fake = Arc::new(FakeTransport::scripted([
+        reply(200, r#"{"conversion_id":"conv-3"}"#),
+        reply(
+            200,
+            r#"{"status":"completed","conversion_status":{"pdf":{"status":"error"}}}"#,
+        ),
+        reply(200, r#"{"conversion_id":"conv-4"}"#),
+        reply(
+            200,
+            r#"{"status":"completed","conversion_status":{"pdf":{"status":"error"}}}"#,
+        ),
+    ]));
+    let options = Options {
+        transport: fake.clone(),
+        ..options
+    };
+    let out = mathpix::convert("Body", &["pdf"], &keys, &options, &cancel).unwrap();
+    assert!(
+        matches!(&out[0].result, Err(Error::Mathpix(e)) if e.kind == MathpixErrorKind::Processing)
+    );
+    assert_eq!(fake.requests().len(), 4, "只重试一次");
+
+    // 等着重试时按停
+    let fake = Arc::new(FakeTransport::scripted([
+        reply(200, r#"{"conversion_id":"conv-5"}"#),
+        reply(
+            200,
+            r#"{"status":"completed","conversion_status":{"pdf":{"status":"error"}}}"#,
+        ),
+    ]));
+    let stopped = Cancel::new();
+    let later = stopped.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        later.cancel();
+    });
+    let options = Options {
+        transport: fake.clone(),
+        convert_retry_after: Duration::from_secs(60),
+        ..options
+    };
+    let started = std::time::Instant::now();
+    assert!(matches!(
+        mathpix::convert("Body", &["pdf"], &keys, &options, &stopped),
+        Err(Error::Cancelled)
+    ));
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert_eq!(fake.requests().len(), 2, "第一次交完、在等重试时停下");
 }
 
 #[test]

@@ -2,6 +2,14 @@
 
 记录各版本的公共接口变化和 App 升级事项。
 
+## v1.0.0（完全体，跟着 Peck 1.4.0）
+
+- **完全体**：Peck 1.4.0、Pith 1.2.0、Pomelo 1.2.0 都照工具包接上，各自删掉了自己的 PDF 实现。开发状态到此结束，之后在三个 App 使用中维护；不冻结接口，改名、删掉、改已有行为的照旧先问站主（总仓库 `decisions/0015`、`0009`）。
+- **转格式重试一次**：`mathpix::convert` 里 Mathpix 报某种格式转不出来（`MathpixErrorKind::Processing`）时，隔 `Options::convert_retry_after`（新字段，默认 15 秒；`Duration::ZERO` 不重试）只把那几种再交一次；第二次还不行、或交不上去，交回第一次的结果；等的时候按停马上停（`Error::Cancelled`）。转格式不扣费（站主 2026-11-30 看过 Mathpix 后台，`decisions/0024`），重试不多花钱。
+- 改钉 engine-core `v0.5.0`（只多了段落的稳定编号 `stable_id`，本引擎用到的接口不变）。
+- 别的接口和默认行为不变。
+- **App 升级要改的**：用字面量建 `mathpix::Options` 又没写 `..Default::default()` 的，补 `convert_retry_after`（三家都用 `..Default::default()`，不用改）；自己在 App 里重试转格式的（Pomelo 隔 15 秒再要）删掉那段，不然一种格式会重试两次。Peck 1.4.0 是第一次接（工具包的 8 个只读工具 + Mathpix，不开 `pdfium`），不用迁移。
+
 ## v0.10.0（跟着 Pith 1.2.0 第 7 期）
 
 - **Web：标注拉大小**（`AppMarks` 的 `onResize`）：给了 `onResize`，选中的文本框、矩形、椭圆、手绘在四个角出手柄（`.engine-pdf-mark-handle`，`data-handle` 是屏幕上的 `nw` / `ne` / `sw` / `se`），直线、箭头在两头（`start` / `end`）；拖手柄对角不动（不翻过去，最小 4 pt），手绘照比例缩放；放手调 `onResize(id, { rects, points })`。鼠标停在手柄上时容器上标 `data-engine-mark-handle`（`nwse`、`nesw`、`point`），App 换光标。纯函数 `resize(mark, grip, to)` 导出（grip 是拖着的角的 PDF 坐标，或 `"start"` / `"end"`）。

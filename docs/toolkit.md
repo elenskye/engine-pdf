@@ -1,6 +1,6 @@
 # 工具包接线说明
 
-适用 engine-pdf v0.8.0。每个工具的参数、结果、错误、费用、确认和例子在 `tools/*.json`，总览见 [design §9](design.md#9-agent-工具包和-pdf_findv070)。页码一律是原文件的物理页码（从 1 起），页标签另给；坐标单位 pt、左下原点、含 CropBox 偏移。
+适用 engine-pdf v1.0.0（完全体，之后在使用中维护）。每个工具的参数、结果、错误、费用、确认和例子在 `tools/*.json`，总览见 [design §9](design.md#9-agent-工具包和-pdf_findv070)。页码一律是原文件的物理页码（从 1 起），页标签另给；坐标单位 pt、左下原点、含 CropBox 偏移。
 
 ## Rust
 
@@ -56,7 +56,7 @@ App 在自己的界面里把 `pdf_find` 的框画到页图上：`Document::page_
 
 ## Mathpix 的 Rust 接口（App 自己的流程）
 
-不经工具包、自己排流程的（Pomelo 的 Pub2MD）：`mathpix::quote_with_options` 报价 → `options.book().approval(Some(usd))`（Word 的页数算不出时传 `None`）定要不要问 → `submit` / `submit_file`，把 `Submitted` 马上存下 → `wait`（Word 在这里按服务报的页数补记账）→ `fetch`；`delete` 由 App 定什么时候调。`Submitted::uploaded` 接着跑引擎之前上传的。转格式用 `mathpix::convert`（不收费，不经账本）。账本只由引擎记，App 不另记。
+不经工具包、自己排流程的（Pomelo 的 Pub2MD）：`mathpix::quote_with_options` 报价 → `options.book().approval(Some(usd))`（Word 的页数算不出时传 `None`）定要不要问 → `submit` / `submit_file`，把 `Submitted` 马上存下 → `wait`（Word 在这里按服务报的页数补记账）→ `fetch`；`delete` 由 App 定什么时候调。`Submitted::uploaded` 接着跑引擎之前上传的。转格式用 `mathpix::convert`（不收费，不经账本；某种格式 Mathpix 报转不出来时，引擎隔 `Options::convert_retry_after`（默认 15 秒）只把那几种再交一次，App 不用自己重试）。账本只由引擎记，App 不另记。
 
 ## 命令行
 
@@ -75,9 +75,9 @@ cargo run --bin engine-pdf -- call pdf_mathpix '{"file":"samples/out/mixed.pdf",
 
 | App | 给模型的工具 | `pdfium` | 另外 |
 | --- | --- | --- | --- |
-| Peck 1.4.0 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_ocr`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_fields`、`pdf_mathpix_quote`、`pdf_mathpix` | 不开 | `max_images` 按模型窗口填（每 5 万 token 一张）；说明要英文就覆盖 |
+| Peck 1.4.0 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_ocr`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_fields`、`pdf_mathpix_quote`、`pdf_mathpix` | 不开 | 说明用引擎原文、不覆盖；`pdf_read` 的 `max_images` 按模型窗口覆盖默认值和上限（每 5 万 token 一张，看不了图的不画图、不给 `pdf_render`）；`pdf_mathpix` 自己走 `prepare` → Peck 的审批卡片 → `approve` + `run`，子代理和 ONE SHOT 要问的直接拒；`Files` 照 Peck 的 `read_file` 边界；正式版用共用账本，开发版 `Ledger::At(数据目录)` |
 | Pomelo 1.2.0 | 柚子：`pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_mathpix_quote`、`pdf_mathpix` | 开 | 建索引、Pub2MD 用 Rust 接口；`pomelo_file` 不再管 PDF |
-| Pith（v0.9） | 阅读器查找走 `pdf_find`；排版识别用 `pdf_mathpix` | 开 | 按物理页跳、按 `rects` 高亮，空框也能跳页 |
+| Pith 1.2.0 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_mathpix_quote`、`pdf_mathpix`；阅读器查找走 `pdf_find` | 开 | 后台取字用 Rust 接口；阅读器用 `web/` 套件（标注交给 App 存、跳页亮框），按物理页跳、按 `rects` 高亮，空框也能跳页 |
 
 - 改文件的工具（`pdf_edit`、`pdf_redact`、拆拼、照片打包、可搜索副本）三家都还没给模型；要给时先定新文件存哪、要不要审批。
 - 计划和验收在 `ROADMAP.md`，调用点怎么换在 design §4。
