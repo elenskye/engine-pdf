@@ -37,10 +37,7 @@ pub(super) fn open(bytes: &[u8]) -> Result<PdfDocument<'_>, Error> {
 }
 
 pub(crate) fn page_objects(source: &Pdf, page: u32) -> Result<Vec<PageObject>, Error> {
-    let total = source.page_count();
-    if page == 0 || page > total {
-        return Err(Error::PageOutOfRange { page, total });
-    }
+    crate::pages::check(&[page], source.page_count())?;
     // SAFETY: 在所属线程查询 PDFKit 文档的加密状态。
     let clear = if unsafe { source.native().isEncrypted() } {
         Some(password::plaintext(source)?)
@@ -117,9 +114,7 @@ pub(super) fn edit_objects(
             }
             ObjectOp::Delete { page, id } => (page, id),
         };
-        if page == 0 || page > total {
-            return Err(Error::PageOutOfRange { page, total });
-        }
+        crate::pages::check(&[page], total)?;
         ops_by_page
             .entry(page)
             .or_default()

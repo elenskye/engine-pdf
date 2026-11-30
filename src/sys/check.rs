@@ -1,6 +1,6 @@
 //! 改页之后的核对：只许改动的区域变，别处的画面和文字都要和原页一样（`decisions/0019`）。
 
-use objc2_core_foundation::{CGAffineTransform, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::CGAffineTransform;
 use objc2_core_graphics::CGRectApplyAffineTransform;
 use objc2_pdf_kit::PDFDisplayBox;
 
@@ -9,6 +9,7 @@ use crate::{Error, Image, ImageFormat};
 
 use pdfium_render::prelude::*;
 
+use super::geometry::{expand, from_cg_rect, right, to_cg_rect, top};
 use super::{Pdf, render};
 
 /// 比较前后两份文件的同一页：`allowed` 之外的像素（PDFKit 画，不画批注）和字（PDFium 取，
@@ -115,53 +116,6 @@ pub(super) fn content_pixels(
             Ok((image?, transform, bounds))
         }
     })
-}
-
-pub(super) fn right(r: Rect) -> f64 {
-    r.x + r.width
-}
-
-pub(super) fn top(r: Rect) -> f64 {
-    r.y + r.height
-}
-
-pub(super) fn expand(r: Rect, by: f64) -> Rect {
-    Rect {
-        x: r.x - by,
-        y: r.y - by,
-        width: r.width + 2.0 * by,
-        height: r.height + 2.0 * by,
-    }
-}
-
-pub(super) fn intersection(a: Rect, b: Rect) -> Option<Rect> {
-    let x = a.x.max(b.x);
-    let y = a.y.max(b.y);
-    let width = right(a).min(right(b)) - x;
-    let height = top(a).min(top(b)) - y;
-    (width > 0.0 && height > 0.0).then_some(Rect {
-        x,
-        y,
-        width,
-        height,
-    })
-}
-
-pub(super) fn contains(a: Rect, b: Rect) -> bool {
-    a.x <= b.x && a.y <= b.y && right(a) >= right(b) && top(a) >= top(b)
-}
-
-pub(super) fn to_cg_rect(r: Rect) -> CGRect {
-    CGRect::new(CGPoint::new(r.x, r.y), CGSize::new(r.width, r.height))
-}
-
-pub(super) fn from_cg_rect(r: CGRect) -> Rect {
-    Rect {
-        x: r.origin.x,
-        y: r.origin.y,
-        width: r.size.width,
-        height: r.size.height,
-    }
 }
 
 /// 显示坐标的框换成像素范围 `[左, 上, 右, 下)`。`cover` 取所有沾到的像素，否则只取整个落在框里的像素。

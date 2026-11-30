@@ -1,4 +1,4 @@
-//! v0.3.0 的付费验收。只发送生成样本的第 8 页。
+//! Mathpix 真跑（花钱，`#[ignore]`）：只发送生成样本的第 8 页。
 
 #![cfg(all(target_os = "macos", feature = "samples"))]
 

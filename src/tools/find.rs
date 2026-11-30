@@ -48,7 +48,7 @@ pub(super) fn find(
                 .collect::<BTreeSet<_>>();
             format!(
                 "整句没有找到。改按词找：第 {} 页{}同时出现这些词，共 {total} 处。",
-                page_list(&pages.into_iter().collect::<Vec<_>>()),
+                crate::pages::list(&pages.into_iter().collect::<Vec<_>>()),
                 if found.truncated { "等" } else { "" }
             )
         }
@@ -85,14 +85,14 @@ pub(super) fn find(
         let _ = write!(
             text,
             "\n\n提示：第 {} 页的文字层只有几行，页图上还有大段字不在文字层里（像是扫描页），这几页只在文字层里找了。要找正文，用 pdf_ocr 识别这几页，或用 pdf_mathpix。",
-            page_list(&notes.hidden_text)
+            crate::pages::list(&notes.hidden_text)
         );
     }
     if !notes.uncertain_ocr.is_empty() {
         let _ = write!(
             text,
             "\n\n提示：第 {} 页本机识别的置信度偏低，可能漏找、找错；要准的话用 pdf_mathpix 识别这几页（要花钱）。",
-            page_list(&notes.uncertain_ocr)
+            crate::pages::list(&notes.uncertain_ocr)
         );
     }
     let mut data = json!(found);
@@ -104,14 +104,6 @@ pub(super) fn find(
         data,
         ..Output::default()
     })
-}
-
-fn page_list(pages: &[u32]) -> String {
-    pages
-        .iter()
-        .map(u32::to_string)
-        .collect::<Vec<_>>()
-        .join("、")
 }
 
 /// 把原文的换行排成一行给模型看：中文之间的换行直接去掉，其余换成空格。

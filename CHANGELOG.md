@@ -9,6 +9,7 @@
   - 本机识别最低一档置信度（0.3）的行占识别出的字 15% 以上：`pdf_read`（开了 `ocr`）、`pdf_ocr` 那一页后面提示，data 标 `note: "uncertain_ocr"`；`pdf_find` 附 `notes.uncertain_ocr`。
 - **Rust 新加**：`OcrText::uncertain()`；`find::find_noted` 交回 `(Found<Location>, find::Notes)`（`find::find` 不变、不多花时间）。
 - 工具说明没改；三个工具的 `result` 和 `result_schema` 多了上面的字段。别的接口和默认行为不变。
+- **内部清理**（行为不变）：页码越界检查、页码列表、矩形检查、CoreGraphics 框的换算各只留一份；转格式重试的等待用 Mathpix 轮询的同一个；Web 套件的坐标换算、盖在页上的层合成一份（`web/src/geometry.ts`，不对外导出）；`make_scan` 例子不再截断带点的文件名。
 - **App 升级要改的**：没有。按工具名覆盖了说明的照旧；直接把 `data` 交给模型或界面的，多出的 `note`、`notes` 可以不管。
 
 ## v1.0.0（完全体，跟着 Peck 1.4.0）

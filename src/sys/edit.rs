@@ -190,12 +190,7 @@ pub(crate) fn apply(
                 source: pick.source,
             })?;
         let total = source.page_count();
-        if pick.page == 0 || pick.page > total {
-            return Err(Error::PageOutOfRange {
-                page: pick.page,
-                total,
-            });
-        }
+        crate::pages::check(&[pick.page], total)?;
         if pick.rotate % 90 != 0 {
             return Err(Error::InvalidRotation {
                 rotate: pick.rotate,

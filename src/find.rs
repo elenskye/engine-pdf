@@ -94,14 +94,8 @@ fn search(
     progress: &dyn Fn(usize, u32),
     notes: Option<&mut Notes>,
 ) -> Result<Found<Location>, Error> {
-    if !cfg!(target_os = "macos") {
-        return Err(Error::Unsupported);
-    }
     cancel.check()?;
-    let total = doc.page_count();
-    if let Some(&page) = pages.iter().find(|&&page| page == 0 || page > total) {
-        return Err(Error::PageOutOfRange { page, total });
-    }
+    crate::pages::check(pages, doc.page_count())?;
     let mut finder = Finder::new(query);
     if !normalize(&query.text).text.is_empty() {
         crate::sys::scan_find(doc, pages, options, cancel, progress, &mut finder, notes)?;

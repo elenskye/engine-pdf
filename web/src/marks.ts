@@ -1,8 +1,8 @@
-// 标注交给 App 存（v0.9.0，Pith 1.2.0 第 4 期）：标注不进 Plan、不写文件。
-// App 交已有的标注（物理页 + PDF 坐标），这里画在页上、能点选、能拖着挪；
-// 画标注的工具画完交回草稿（带选中的字），App 存好后再用 setMarks 交回来。删除、改颜色、改文字由 App 做完再 setMarks。
-// 坐标一律是 PDF 点（左下原点，含 CropBox 偏移），页码是物理页码（从 1 起）。
-// v0.10.0（Pith 1.2.0 第 7 期）：选中后拉大小（onResize）、文字标注跨页（acrossPages）、文本框在页上写字（editText / onText）。
+// 标注交给 App 存：标注不进 Plan、不写文件。
+// App 交已有的标注（物理页 + PDF 坐标），这里画在页上、能点选、拖着挪、拉大小（onResize）、跨页（acrossPages）、
+// 在页上写文本框的字（editText / onText）；画标注的工具画完交回草稿（带选中的字），App 存好后再用 setMarks 交回来。
+// 删除、改颜色、改文字由 App 做完再 setMarks。坐标一律是 PDF 点（左下原点，含 CropBox 偏移），页码是物理页码（从 1 起）。
+import { SVG, toPdf, viewBox } from "./geometry.js";
 import { bounds, type Point, type Rect } from "./plan.js";
 import type { EditorViewer, PageView } from "./viewer.js";
 
@@ -29,7 +29,7 @@ export interface AppMark {
   comment?: boolean;
   /** 只能看（来自 PDF 文件本身之类）：能点选，不能拖 */
   readOnly?: boolean;
-  /** 文字标注跨页（v0.10.0）：后面几页上的框，同一个 id；画、点选都算这一个 */
+  /** 文字标注跨页：后面几页上的框，同一个 id；画、点选都算这一个 */
   continues?: readonly AppMarkPart[];
 }
 
@@ -65,11 +65,11 @@ export interface AppMarkOptions {
   onSelect?: (id: string | null, mark: AppMark | null) => void;
   /** 拖着挪了一个：新的框和线 */
   onMove?: (id: string, moved: Pick<AppMark, "rects" | "points">) => void;
-  /** 拉了大小（v0.10.0）：选中的文本框、矩形、椭圆、手绘拖角上的手柄，直线、箭头拖两头。给了才出手柄 */
+  /** 拉了大小：选中的文本框、矩形、椭圆、手绘拖角上的手柄，直线、箭头拖两头。给了才出手柄 */
   onResize?: (id: string, resized: Pick<AppMark, "rects" | "points">) => void;
-  /** 文本框在页上写完了（v0.10.0，`editText` 或双击文本框；失焦、Esc、⌘↩ 算写完）：写的字。给了才能在页上写 */
+  /** 文本框在页上写完了（`editText` 或双击文本框；失焦、Esc、⌘↩ 算写完）：写的字。给了才能在页上写 */
   onText?: (id: string, text: string) => void;
-  /** 选字跨页（v0.10.0）：`selectionBox`、`fromSelection` 也认跨页的选区，草稿后面几页的框放在 `continues`。默认不认（和 v0.9.0 一样） */
+  /** 选字跨页（v0.10.0）：`selectionBox`、`fromSelection` 也认跨页的选区，草稿后面几页的框放在 `continues`。默认不认 */
   acrossPages?: boolean;
 }
 
@@ -77,7 +77,6 @@ type Grip = { mark: AppMark; handle: AppMarkHandle; corner: Point };
 type Draft = { page: number; view: PageView; pointer: number; start: Point; points: Point[]; moving?: AppMark; resizing?: Grip };
 type Editor = { id: string; page: number; area: HTMLTextAreaElement; before: string };
 
-const SVG = "http://www.w3.org/2000/svg";
 const NOTE_SIZE = 22;
 const TEXT_BOX = { width: 180, height: 44 };
 /** 点到一条线上算选中：离线多少点以内 */
@@ -616,22 +615,6 @@ export function resize(m: Pick<AppMark, "kind" | "rects" | "points" | "width">, 
   }
   const r = bounds([anchor, { x: nx, y: ny }]);
   return { rects: [{ x: round(r.x), y: round(r.y), width: round(r.width), height: round(r.height) }], ...(m.points && { points: m.points }) };
-}
-
-function toPdf(view: PageView, clientX: number, clientY: number): Point {
-  const element = view.div.querySelector(".canvasWrapper") ?? view.div;
-  const box = element.getBoundingClientRect();
-  const left = (clientX - box.left) * view.viewport.width / box.width;
-  const top = (clientY - box.top) * view.viewport.height / box.height;
-  const [x, y] = view.viewport.convertToPdfPoint(left, top);
-  return { x, y };
-}
-
-/** PDF 坐标的框 → 页面 SVG 里的框（左上原点） */
-function viewBox(view: PageView, r: Rect): Rect {
-  const [x1, y1] = view.viewport.convertToViewportPoint(r.x, r.y);
-  const [x2, y2] = view.viewport.convertToViewportPoint(r.x + r.width, r.y + r.height);
-  return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
 }
 
 function extent(m: Pick<AppMark, "rects" | "points">): Rect {

@@ -24,10 +24,7 @@ pub(crate) fn searchable(
     progress: &dyn Fn(u32),
 ) -> Result<Vec<u8>, Error> {
     cancel.check()?;
-    let total = doc.page_count();
-    if let Some(&page) = pages.iter().find(|&&page| page == 0 || page > total) {
-        return Err(Error::PageOutOfRange { page, total });
-    }
+    crate::pages::check(pages, doc.page_count())?;
     if pages.is_empty() {
         return Ok(doc.original_bytes().to_vec());
     }

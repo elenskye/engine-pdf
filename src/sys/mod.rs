@@ -17,6 +17,8 @@ mod flatten;
 #[cfg(target_os = "macos")]
 mod forms;
 #[cfg(target_os = "macos")]
+mod geometry;
+#[cfg(target_os = "macos")]
 mod image_counts;
 #[cfg(target_os = "macos")]
 mod layer;
@@ -72,12 +74,7 @@ pub(crate) use unsupported::{
     Pdf, annotations, apply, fields, images, info, outline, scan_find, searchable, warm_up,
 };
 
-#[cfg(feature = "samples")]
+#[cfg(all(target_os = "macos", feature = "samples"))]
 pub(crate) use samples::generate;
-
 #[cfg(all(not(target_os = "macos"), feature = "samples"))]
-mod samples {
-    pub(crate) fn generate(_: crate::samples::Sample) -> Result<Vec<u8>, crate::Error> {
-        Err(crate::Error::Unsupported)
-    }
-}
+pub(crate) use unsupported::generate;

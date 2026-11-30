@@ -61,7 +61,13 @@ pub fn convert(
     if failed.is_empty() || opts.convert_retry_after.is_zero() {
         return Ok(out);
     }
-    wait(opts.convert_retry_after, cancel)?;
+    // 隔一会儿再交，按停马上停；这段等待不受 max_wait 限制。
+    pause(
+        Instant::now(),
+        Duration::MAX,
+        opts.convert_retry_after,
+        cancel,
+    )?;
     let again = match once(mmd, &failed, keys, opts, cancel) {
         Ok(again) => again,
         Err(Error::Cancelled) => return Err(Error::Cancelled),
@@ -73,19 +79,6 @@ pub fn convert(
         }
     }
     Ok(out)
-}
-
-/// 等一会儿，按停马上停。
-fn wait(span: Duration, cancel: &Cancel) -> Result<(), Error> {
-    let start = Instant::now();
-    loop {
-        cancel.check()?;
-        let left = span.saturating_sub(start.elapsed());
-        if left.is_zero() {
-            return Ok(());
-        }
-        std::thread::sleep(left.min(Duration::from_millis(100)));
-    }
 }
 
 /// 交一次、等、下载。

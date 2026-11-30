@@ -32,10 +32,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scan = samples::scan(&doc, page)?;
     fs::create_dir_all(&out)?;
     let stem = input.file_stem().ok_or(usage)?.to_string_lossy();
-    let base = out.join(format!("{stem}-page-{page}"));
-    fs::write(base.with_extension("pdf"), scan)?;
-    fs::write(base.with_extension("txt"), reference)?;
-    println!("{}", base.with_extension("pdf").display());
-    println!("{}", base.with_extension("txt").display());
+    // 文件名里可能有点（「Business（2026.7.2）」），不能用 with_extension。
+    for (extension, bytes) in [("pdf", scan), ("txt", reference.into_bytes())] {
+        let path = out.join(format!("{stem}-page-{page}.{extension}"));
+        fs::write(&path, bytes)?;
+        println!("{}", path.display());
+    }
     Ok(())
 }

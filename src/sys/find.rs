@@ -15,6 +15,7 @@ use crate::ocr::{CharacterSpans, OcrBounds, OcrLine};
 use crate::{Cancel, Content, Document, Error, OcrOptions, ReadOptions};
 
 use super::cache::{self, Key};
+use super::geometry::from_cg_rect;
 use super::layer::{Layer, align, mapped_range, unique_range, valid_rect};
 use super::pdf::{embedded_ocr, label, latin, text};
 
@@ -449,13 +450,7 @@ fn by_line(page: &PDFPage, selection: &PDFSelection) -> Vec<Rect> {
         .iter()
         .filter_map(|line| {
             // SAFETY: 该行来自当前页的选区。
-            let bounds = unsafe { line.boundsForPage(page) };
-            let rect = Rect {
-                x: bounds.origin.x,
-                y: bounds.origin.y,
-                width: bounds.size.width,
-                height: bounds.size.height,
-            };
+            let rect = from_cg_rect(unsafe { line.boundsForPage(page) });
             valid_rect(rect).then_some(rect)
         })
         .collect()

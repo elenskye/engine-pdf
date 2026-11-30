@@ -132,13 +132,7 @@ pub(crate) fn annotations(pdf: &Pdf, page: u32) -> Result<Vec<Annotation>, Error
                         },
                         _ => AnnotationKind::Other { subtype },
                     };
-                    let bounds = annotation.bounds();
-                    let rect = Rect {
-                        x: bounds.origin.x,
-                        y: bounds.origin.y,
-                        width: bounds.size.width,
-                        height: bounds.size.height,
-                    };
+                    let rect = super::geometry::from_cg_rect(annotation.bounds());
                     let color =
                         saved_color(&annotation, ns_string!("/EnginePDFColor")).or_else(|| {
                             match kind {
@@ -449,21 +443,8 @@ fn read_link(doc: &PDFDocument, annotation: &PDFAnnotation) -> Target {
 
 pub(super) fn create(mark: &Mark) -> Result<Retained<PDFAnnotation>, Error> {
     let rect = mark.rect;
-    if ![
-        rect.x,
-        rect.y,
-        rect.width,
-        rect.height,
-        rect.x + rect.width,
-        rect.y + rect.height,
-    ]
-    .into_iter()
-    .all(f64::is_finite)
-        || rect.width <= 0.0
-        || rect.height <= 0.0
-    {
-        return Err(Error::InvalidGeometry);
-    }
+    // 链接也走这里，几何在交给原生 API 前再核对一次。
+    super::geometry::check(&rect)?;
     let bounds = NSRect::new(
         NSPoint::new(rect.x, rect.y),
         NSSize::new(rect.width, rect.height),

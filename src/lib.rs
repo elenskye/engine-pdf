@@ -1,6 +1,6 @@
 //! engine-pdf：Peck、Pith、Pomelo 共用的 Mac PDF 引擎。
 //!
-//! 接口按 `ROADMAP.md` 的 Phase 实现，设计见 `docs/design.md`。
+//! 设计见 `docs/design.md`，给模型的工具包和接线见 `docs/toolkit.md`。
 
 pub mod compose;
 mod document;

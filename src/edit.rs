@@ -57,6 +57,18 @@ pub struct Rect {
     pub height: f64,
 }
 
+impl Rect {
+    /// 将原点在左上的点坐标换成左下原点的 PDF 坐标。
+    pub fn from_top(page_height: f64, x: f64, y: f64, width: f64, height: f64) -> Self {
+        Self {
+            x,
+            y: page_height - y - height,
+            width,
+            height,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ObjectKind {
@@ -96,18 +108,6 @@ pub enum ObjectOp {
 pub struct Redaction {
     pub page: u32,
     pub rects: Vec<Rect>,
-}
-
-impl Rect {
-    /// 将原点在左上的点坐标换成左下原点的 PDF 坐标。
-    pub fn from_top(page_height: f64, x: f64, y: f64, width: f64, height: f64) -> Self {
-        Self {
-            x,
-            y: page_height - y - height,
-            width,
-            height,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

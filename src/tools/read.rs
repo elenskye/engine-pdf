@@ -5,7 +5,9 @@ use serde_json::{Value, json};
 #[cfg(feature = "pdfium")]
 use crate::edit::ObjectKind;
 use crate::edit::{AnnotationKind, OutlineItem, Target};
-use crate::{Content, Error, Flow, Image, ImageFormat, Ocr, ReadOptions, Render, mathpix};
+use crate::{
+    Content, Document, Error, Flow, Image, ImageFormat, Ocr, Page, ReadOptions, Render, mathpix,
+};
 
 use super::{
     Ctx, Output, Quote, ToolError, attachment, file, languages, open_main, report, selected, uint,
@@ -55,7 +57,7 @@ pub(super) fn info(
 /// 文字层只有几行、页图上还有大段字（`read::hidden_text`）时加在那一页后面。
 const HIDDEN_TEXT: &str = "提示：这页的文字层只有这几行，页图上还有大段字不在文字层里（像是扫描页）。要读正文，用 pdf_ocr 识别这一页，或用 pdf_mathpix。";
 /// 本机识别不太准（`OcrText::uncertain`）时加在那一页后面。
-pub(super) const UNCERTAIN_OCR: &str =
+const UNCERTAIN_OCR: &str =
     "提示：这页本机识别的置信度偏低，可能有错字、漏字；要准的话用 pdf_mathpix（要花钱）。";
 
 fn image_attachment(out: &mut Output, name: &str, image: Image) -> String {
@@ -130,73 +132,14 @@ pub(super) fn read(
     let mut data = Vec::with_capacity(pages.len());
     let mut out = Output::default();
     crate::read_each(&doc, &pages, &opts, ctx.cancel, |read| {
-        heading(&mut out.text, read.index, read.label.as_deref());
-        let name = format!("page-{}-{}", read.index, data.len() + 1);
-        let mut record = json!({"index": read.index});
-        if let Some(label) = read.label {
-            record["label"] = json!(label);
-        }
-        let mut note = None;
-        let (source, text) = match read.content {
-            Content::Text(text) => {
-                // 提示只是锦上添花：看页图出错就当没有。
-                if crate::read::hidden_text(&doc, read.index, &text).unwrap_or(false) {
-                    note = Some(("hidden_text", HIDDEN_TEXT));
-                }
-                ("text", text)
-            }
-            Content::SearchableText(text) => ("ocr", text),
-            Content::Ocr(result) => {
-                if result.uncertain() {
-                    note = Some(("uncertain_ocr", UNCERTAIN_OCR));
-                }
-                ("ocr", result.text)
-            }
-            Content::Blank => {
-                out.text.push_str("空白页。\n");
-                ("blank", String::new())
-            }
-            Content::NoText { partial, .. } => {
-                out.text.push_str("本页没有可用的完整文字。\n");
-                ("no_text", partial)
-            }
-            Content::Failed(error) => {
-                let _ = writeln!(out.text, "{error}");
-                record["error"] = json!(ToolError::from(error));
-                ("failed", String::new())
-            }
-        };
-        record["source"] = json!(source);
-        if !text.is_empty() {
-            let (visible, truncated) = excerpt(&text);
-            let _ = writeln!(out.text, "{visible}");
-            record["text"] = json!(visible);
-            if truncated {
-                let path = format!("{name}.txt");
-                record["text_attachment"] = json!(path);
-                let _ = writeln!(out.text, "\n全文见附件 `{path}`。");
-                out.attachments
-                    .push(attachment(path, "text/plain", text.into_bytes()));
-            }
-        }
-        if let Some((kind, hint)) = note {
-            let _ = writeln!(out.text, "\n{hint}");
-            record["note"] = json!(kind);
-        }
-        if let Some(image) = read.image {
-            record["image_attachment"] = json!(image_attachment(&mut out, &name, image));
-        } else if images && !matches!(source, "blank" | "failed") {
-            out.text
-                .push_str("（这次附的页图满了，单独读这一页能拿到图。）\n");
-            record["image_omitted"] = json!(true);
-        }
-        out.text.push('\n');
+        let index = read.index;
+        let record = read_page(&doc, read, data.len() + 1, images, &mut out);
         data.push(record);
         report(
             ctx,
             data.len(),
             pages.len(),
-            format!("已读取第 {} 页。", read.index),
+            format!("已读取第 {index} 页。"),
         );
         Flow::Continue
     })?;
@@ -211,6 +154,72 @@ pub(super) fn read(
         }));
     }
     Ok(out)
+}
+
+/// 读出来的一页排成 Markdown 加进 `out`，交回这一页的 data。`nth` 是这一页在这次结果里的序号（附件名用）。
+fn read_page(doc: &Document, read: Page, nth: usize, images: bool, out: &mut Output) -> Value {
+    heading(&mut out.text, read.index, read.label.as_deref());
+    let name = format!("page-{}-{nth}", read.index);
+    let mut record = json!({"index": read.index});
+    if let Some(label) = read.label {
+        record["label"] = json!(label);
+    }
+    let mut note = None;
+    let (source, text) = match read.content {
+        Content::Text(text) => {
+            // 提示只是锦上添花：看页图出错就当没有。
+            if crate::read::hidden_text(doc, read.index, &text).unwrap_or(false) {
+                note = Some(("hidden_text", HIDDEN_TEXT));
+            }
+            ("text", text)
+        }
+        Content::SearchableText(text) => ("ocr", text),
+        Content::Ocr(result) => {
+            if result.uncertain() {
+                note = Some(("uncertain_ocr", UNCERTAIN_OCR));
+            }
+            ("ocr", result.text)
+        }
+        Content::Blank => {
+            out.text.push_str("空白页。\n");
+            ("blank", String::new())
+        }
+        Content::NoText { partial, .. } => {
+            out.text.push_str("本页没有可用的完整文字。\n");
+            ("no_text", partial)
+        }
+        Content::Failed(error) => {
+            let _ = writeln!(out.text, "{error}");
+            record["error"] = json!(ToolError::from(error));
+            ("failed", String::new())
+        }
+    };
+    record["source"] = json!(source);
+    if !text.is_empty() {
+        let (visible, truncated) = excerpt(&text);
+        let _ = writeln!(out.text, "{visible}");
+        record["text"] = json!(visible);
+        if truncated {
+            let path = format!("{name}.txt");
+            record["text_attachment"] = json!(path);
+            let _ = writeln!(out.text, "\n全文见附件 `{path}`。");
+            out.attachments
+                .push(attachment(path, "text/plain", text.into_bytes()));
+        }
+    }
+    if let Some((kind, hint)) = note {
+        let _ = writeln!(out.text, "\n{hint}");
+        record["note"] = json!(kind);
+    }
+    if let Some(image) = read.image {
+        record["image_attachment"] = json!(image_attachment(out, &name, image));
+    } else if images && !matches!(source, "blank" | "failed") {
+        out.text
+            .push_str("（这次附的页图满了，单独读这一页能拿到图。）\n");
+        record["image_omitted"] = json!(true);
+    }
+    out.text.push('\n');
+    record
 }
 
 pub(super) fn render(

@@ -11,19 +11,25 @@ pub(crate) fn warm_up(_: &OcrOptions) -> Result<(), Error> {
 }
 
 pub(crate) fn searchable(
-    _: &crate::Document,
+    doc: &crate::Document,
     _: &[u32],
     _: &OcrOptions,
     _: &Cancel,
     _: &dyn Fn(u32),
 ) -> Result<Vec<u8>, Error> {
-    Err(Error::Unsupported)
+    match doc.native().0 {}
 }
 
 pub(crate) struct Pdf(Infallible, PhantomData<Rc<()>>);
 
-pub(crate) fn apply(_: &Pdf, _: &[&Pdf], _: &Plan, _: &Save, _: &Cancel) -> Result<Vec<u8>, Error> {
-    Err(Error::Unsupported)
+pub(crate) fn apply(
+    doc: &Pdf,
+    _: &[&Pdf],
+    _: &Plan,
+    _: &Save,
+    _: &Cancel,
+) -> Result<Vec<u8>, Error> {
+    match doc.0 {}
 }
 
 pub(crate) fn info(doc: &Pdf) -> Info {
@@ -34,17 +40,17 @@ pub(crate) fn outline(doc: &Pdf) -> Vec<OutlineItem> {
     match doc.0 {}
 }
 
-pub(crate) fn annotations(_: &Pdf, _: u32) -> Result<Vec<Annotation>, Error> {
-    Err(Error::Unsupported)
+pub(crate) fn annotations(doc: &Pdf, _: u32) -> Result<Vec<Annotation>, Error> {
+    match doc.0 {}
 }
 
 #[cfg(feature = "pdfium")]
-pub(crate) fn page_objects(_: &Pdf, _: u32) -> Result<Vec<crate::edit::PageObject>, Error> {
-    Err(Error::Unsupported)
+pub(crate) fn page_objects(doc: &Pdf, _: u32) -> Result<Vec<crate::edit::PageObject>, Error> {
+    match doc.0 {}
 }
 
-pub(crate) fn fields(_: &Pdf, _: &Cancel) -> Result<Vec<Field>, Error> {
-    Err(Error::Unsupported)
+pub(crate) fn fields(doc: &Pdf, _: &Cancel) -> Result<Vec<Field>, Error> {
+    match doc.0 {}
 }
 
 pub(crate) fn images(_: &[crate::compose::ImageSource<'_>], _: &Cancel) -> Result<Vec<u8>, Error> {
@@ -111,7 +117,7 @@ impl Pdf {
 }
 
 pub(crate) fn scan_find(
-    _: &crate::Document,
+    doc: &crate::Document,
     _: &[u32],
     _: &crate::find::Options,
     _: &crate::Cancel,
@@ -119,5 +125,10 @@ pub(crate) fn scan_find(
     _: &mut engine_core::find::Finder<crate::find::Location>,
     _: Option<&mut crate::find::Notes>,
 ) -> Result<(), crate::Error> {
-    Err(crate::Error::Unsupported)
+    match doc.native().0 {}
+}
+
+#[cfg(feature = "samples")]
+pub(crate) fn generate(_: crate::samples::Sample) -> Result<Vec<u8>, Error> {
+    Err(Error::Unsupported)
 }

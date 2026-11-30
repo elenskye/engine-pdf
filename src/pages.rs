@@ -2,6 +2,23 @@
 
 use crate::Error;
 
+/// 每页都在 `1..=total` 里；不在就报第一个越界的页。
+pub(crate) fn check(pages: &[u32], total: u32) -> Result<(), Error> {
+    match pages.iter().find(|&&page| page == 0 || page > total) {
+        Some(&page) => Err(Error::PageOutOfRange { page, total }),
+        None => Ok(()),
+    }
+}
+
+/// 页码列表给人看：「1、3、8」。
+pub(crate) fn list(pages: &[u32]) -> String {
+    pages
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join("、")
+}
+
 /// 解析单页、范围和开放范围，返回排序去重后的页码。
 /// 空输入默认从第 1 页起取最多 `max` 页，范围的右端可以超过文档页数。
 pub fn parse(spec: Option<&str>, total: u32, max: usize) -> Result<Vec<u32>, Error> {

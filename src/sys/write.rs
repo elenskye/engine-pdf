@@ -12,7 +12,7 @@ use objc2::rc::autoreleasepool;
 use objc2_foundation::NSString;
 
 use crate::edit::{
-    InfoPatch, Mark, MarkId, MarkKind, OutlineItem, Pick, Plan, Point, Rect, Shape, Target,
+    InfoPatch, Mark, MarkId, MarkKind, OutlineItem, Pick, Plan, Point, Shape, Target,
 };
 use crate::{Cancel, Error};
 
@@ -835,26 +835,6 @@ fn number_tree<'a>(document: &'a Document, tree: &'a Dictionary) -> Vec<(i64, &'
     entries
 }
 
-fn check_rect(rect: &Rect) -> Result<(), Error> {
-    if [
-        rect.x,
-        rect.y,
-        rect.width,
-        rect.height,
-        rect.x + rect.width,
-        rect.y + rect.height,
-    ]
-    .into_iter()
-    .all(f64::is_finite)
-        && rect.width > 0.0
-        && rect.height > 0.0
-    {
-        Ok(())
-    } else {
-        Err(Error::InvalidGeometry)
-    }
-}
-
 fn add_marks(
     output: &mut Document,
     pages: &[ObjectId],
@@ -871,13 +851,8 @@ fn add_marks(
             .ok_or(Error::InvalidSource {
                 source: mark.source,
             })?;
-        if mark.page == 0 || mark.page > source.page_count() {
-            return Err(Error::PageOutOfRange {
-                page: mark.page,
-                total: source.page_count(),
-            });
-        }
-        check_rect(&mark.rect)?;
+        crate::pages::check(&[mark.page], source.page_count())?;
+        super::geometry::check(&mark.rect)?;
         for &index in positions
             .get(&(mark.source, mark.page))
             .into_iter()

@@ -19,11 +19,9 @@ use crate::edit::{Pick, Rect, Redaction};
 use crate::ocr::{self, Observation};
 use crate::{Cancel, Error, ImageFormat, OcrLine, OcrOptions};
 
-use super::check::{
-    centered, contains, from_cg_rect, intersection, page_chars, pixel_area, right, to_cg_rect, top,
-    unchanged_outside,
-};
+use super::check::{centered, page_chars, pixel_area, unchanged_outside};
 use super::content::PageContent;
+use super::geometry::{contains, from_cg_rect, intersection, right, to_cg_rect, top};
 use super::objects::{self, array, inherited, number, value};
 use super::pdf::{OCR_TEXT_KEY, Pdf};
 use super::tags::{self, Scope};
@@ -189,12 +187,7 @@ fn targets(
 ) -> Result<BTreeMap<u32, Vec<Rect>>, Error> {
     let mut by_source = BTreeMap::<u32, Vec<Rect>>::new();
     for item in redactions {
-        if item.page == 0 || item.page > total {
-            return Err(Error::PageOutOfRange {
-                page: item.page,
-                total,
-            });
-        }
+        crate::pages::check(&[item.page], total)?;
         for &area in &item.rects {
             if area.width <= 0.0
                 || area.height <= 0.0

@@ -271,13 +271,7 @@ impl Pdf {
                     native_page.rotation(),
                 )
             };
-            let crop = crate::edit::Rect {
-                x: bounds.origin.x,
-                y: bounds.origin.y,
-                width: bounds.size.width,
-                height: bounds.size.height,
-            };
-            Ok((crop, rotation as i32))
+            Ok((super::geometry::from_cg_rect(bounds), rotation as i32))
         })
     }
 
@@ -335,10 +329,7 @@ impl Pdf {
         page: u32,
         action: impl FnOnce(&PDFPage) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let total = self.page_count();
-        if page == 0 || page > total {
-            return Err(Error::PageOutOfRange { page, total });
-        }
+        crate::pages::check(&[page], self.page_count())?;
         autoreleasepool(|_| {
             // SAFETY: 物理页码已检查，PDFKit 用从 0 起的下标，文档和页面均在当前线程。
             let page =

@@ -97,11 +97,7 @@ impl Quote {
     }
 
     pub fn pages_text(&self) -> String {
-        self.pages
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join("、")
+        crate::pages::list(&self.pages)
     }
 }
 
@@ -135,10 +131,7 @@ pub(crate) fn quote_at_price(
         return Err(Error::BadPageSpec("请至少选择一页。".into()));
     }
     validate_price(price_per_page)?;
-    let total = doc.page_count();
-    if let Some(&page) = pages.iter().find(|&&page| page == 0 || page > total) {
-        return Err(Error::PageOutOfRange { page, total });
-    }
+    crate::pages::check(pages, doc.page_count())?;
 
     let mut pages = pages.to_vec();
     pages.sort_unstable();
