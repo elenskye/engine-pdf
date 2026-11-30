@@ -1,6 +1,6 @@
 # HANDOFF
 
-更新于 2026-11-29（Peck 1.4.0 + v1.0.0 的计划写好，等站主看；Pith 1.2.0 第 7 期：**v0.10.0 发了、已推**）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
+更新于 2026-11-30（Peck 1.4.0 Phase 1、2 做完；Pith 1.2.0 第 7 期：**v0.10.0 发了、已推**）。2026-11-28：**v0.8.0 已发、已推**（跟着 Pomelo 1.2.0 做完）；Pomelo 1.2.0 钉 tag `v0.8.0`，正式版已装。
 
 > 准则（2026-11-29）：不再用云端开发，GUIDE 去掉了云端 Claude 那一方（总仓库 `docs/decisions/0014`），`CLAUDE.md`「二」「四」照新的重新生成。
 
@@ -42,7 +42,7 @@
 
 ## 下一步
 
-- **Peck 1.4.0 + v1.0.0**：计划写好（Peck 的 `docs/roadmap.md`「Phase」，本仓库 `ROADMAP.md`「v0.4.0 接 Peck + v1.0.0」指过去），等站主看过，从 Phase 1 开工（先改钉 engine-core `v0.5.0`）。
+- **Peck 1.4.0 + v1.0.0**（计划在 Peck 的 `docs/roadmap.md`「Phase」）：Phase 1、2 做完（2026-11-30）。本仓库改钉 engine-core `v0.5.0`（`20f0152`，`check.sh` 过）；Peck 旧 `read_pdf` 的输出和对照报告在 `local/runs/v1.0.0/peck-baseline/`（`baseline.json`、`compare.json`）：399 页 398 页逐字一样，唯一不同的是 `garbled-synthetic.pdf`（旧版给乱码，引擎标没有可用文字并附图）。Peck 已经照工具包接上 8 个只读工具（`[patch]` 指本机的本仓库）。下一步 Phase 3（Peck 换 Mathpix），本仓库在 Phase 4 做 1.0 收尾：`mathpix::convert` 转不出来时重试一次（站主 11-30 看过 Mathpix 后台，转格式不扣费）。
 - `v0.10.0` 已推；Pith 1.2.0 钉它、正式版已装。
 
 ## Mathpix 真跑
