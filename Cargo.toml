@@ -13,7 +13,7 @@ pdfium = ["dep:pdfium-render"]
 samples = ["dep:objc2-core-text", "objc2-core-foundation/CFAttributedString", "objc2-core-foundation/CFDictionary", "objc2-core-foundation/CFString"]
 
 [dependencies]
-engine-core = { git = "https://github.com/elenskye/engine-core", tag = "v0.4.1" }
+engine-core = { git = "https://github.com/elenskye/engine-core", tag = "v0.5.0" }
 serde = { version = "^1.0.229", features = ["derive"] }
 serde_json = "^1.0.154"
 zeroize = { version = "^1.9.1", features = ["serde"] }
