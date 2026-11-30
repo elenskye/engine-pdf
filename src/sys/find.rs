@@ -6,10 +6,10 @@ use std::ops::Range;
 use engine_core::find::Finder;
 use objc2_core_graphics::CGAffineTransformInvert;
 use objc2_foundation::NSRange;
-use objc2_pdf_kit::{PDFDisplayBox, PDFPage};
+use objc2_pdf_kit::{PDFDisplayBox, PDFPage, PDFSelection};
 
 use crate::edit::Rect;
-use crate::find::{Location, Options, Source};
+use crate::find::{Location, Notes, Options, Source};
 use crate::ligatures::Repaired;
 use crate::ocr::{CharacterSpans, OcrBounds, OcrLine};
 use crate::{Cancel, Content, Document, Error, OcrOptions, ReadOptions};
@@ -25,6 +25,7 @@ pub(crate) fn scan_find(
     cancel: &Cancel,
     progress: &dyn Fn(usize, u32),
     finder: &mut Finder<Location>,
+    mut notes: Option<&mut Notes>,
 ) -> Result<(), Error> {
     let pdf = doc.native();
     let file = pdf.fingerprint();
@@ -137,6 +138,18 @@ pub(crate) fn scan_find(
             });
         } else if amount(text) == Amount::Full {
             scan_text(finder);
+            if let Some(notes) = notes.as_deref_mut() {
+                let hidden = cache::get_or_insert(
+                    file,
+                    Key::Hidden(index),
+                    || crate::read::hidden_text(doc, index, text),
+                    |_| 0,
+                );
+                // 提示只是锦上添花：看页图出错就当没有。
+                if hidden.is_ok_and(|hidden| *hidden) {
+                    notes.hidden_text.push(index);
+                }
+            }
         } else if data.reference.as_deref().map(amount) == Some(Amount::Full) {
             // PDFKit 读不出、PDFium 读得出的文字层（早期 OCR 软件的输出）。
             scan_layer(finder);
@@ -150,9 +163,16 @@ pub(crate) fn scan_find(
                 _ => None,
             };
             match recognized.filter(|vision| amount(&vision.text) != Amount::None) {
-                Some(vision) => finder.scan(&vision.text, Source::Ocr, |range| {
-                    locate(vision.rects(range))
-                }),
+                Some(vision) => {
+                    if let Some(notes) = notes.as_deref_mut()
+                        && crate::ocr::uncertain(vision.lines.iter().map(|(_, line, _)| line))
+                    {
+                        notes.uncertain_ocr.push(index);
+                    }
+                    finder.scan(&vision.text, Source::Ocr, |range| {
+                        locate(vision.rects(range))
+                    })
+                }
                 None if amount(text) == Amount::Few => scan_text(finder),
                 None if data.reference.as_deref().map(amount) == Some(Amount::Few) => {
                     scan_layer(finder)
@@ -405,8 +425,27 @@ fn selection_rects(page: &PDFPage, text: &str, range: Range<usize>) -> Option<Ve
     if !same_glyphs(&selected, expected) {
         return None;
     }
+    let rects = by_line(page, &selection);
+    (!rects.is_empty()).then_some(rects)
+}
+
+/// 整页文字层按行的框。
+pub(super) fn line_rects(page: &PDFPage) -> Vec<Rect> {
+    // SAFETY: 页在所属线程，范围是整页的字符数。
+    let selection = unsafe {
+        let count = page.numberOfCharacters();
+        if count == 0 {
+            return Vec::new();
+        }
+        page.selectionForRange(NSRange::new(0, count))
+    };
+    selection.map_or_else(Vec::new, |selection| by_line(page, &selection))
+}
+
+fn by_line(page: &PDFPage, selection: &PDFSelection) -> Vec<Rect> {
+    // SAFETY: 选区及行选区均在同一线程，且仍属于当前页。
     let lines = unsafe { selection.selectionsByLine() };
-    let rects = lines
+    lines
         .iter()
         .filter_map(|line| {
             // SAFETY: 该行来自当前页的选区。
@@ -419,8 +458,7 @@ fn selection_rects(page: &PDFPage, text: &str, range: Range<usize>) -> Option<Ve
             };
             valid_rect(rect).then_some(rect)
         })
-        .collect::<Vec<_>>();
-    (!rects.is_empty()).then_some(rects)
+        .collect()
 }
 
 fn same_glyphs(left: &str, right: &str) -> bool {

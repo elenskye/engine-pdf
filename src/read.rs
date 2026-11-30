@@ -265,6 +265,82 @@ pub(crate) fn classify(
     Ok(Content::NoText { reason, partial })
 }
 
+/// 文字层少于这么多个非空白字的页，才去看页图上有没有文字层外的大段字。
+const HIDDEN_MAX_CHARS: usize = 500;
+/// 看的灰度页图最长边：正文的字在这个大小下多半是分开的小块。
+const HIDDEN_SIDE: u32 = 1024;
+/// 灰度低于它算深色，扫描件发灰的底色不算。
+const HIDDEN_INK: u8 = 128;
+/// 文字层框外、像字的深色小块占整页的比例达到它，就说页图上还有大段字（站主 2026-11-30 定）。
+/// 真实论文里文字层少于 500 字的页最高 3.25%（一张满是字的清单图），盖了声明的扫描页 5%–11%。
+const HIDDEN_MIN_GLYPH_INK: f64 = 0.025;
+
+/// 文字层只有几行、页图上却还有大段字不在文字层里：像 JSTOR 那种扫描页上盖了一两行声明，
+/// 正文其实在图里。不改这一页怎么读，只给交给模型的结果加一句提示。
+pub(crate) fn hidden_text(doc: &Document, index: u32, text: &str) -> Result<bool, Error> {
+    if text_quality(text, 1.0).0 >= HIDDEN_MAX_CHARS {
+        return Ok(false);
+    }
+    let page_box = doc.page_box(index)?;
+    let gray = doc.render(index, ImageFormat::Gray, HIDDEN_SIDE)?;
+    let (width, height) = (gray.width as usize, gray.height as usize);
+    // 文字层每一行的框，四边各放宽 1 像素。
+    let mut covered = vec![false; width * height];
+    let span = |start: f64, size: f64, total: usize| {
+        let low = ((start * total as f64).floor() as usize).saturating_sub(1);
+        let high = (((start + size) * total as f64).ceil() as usize + 1).min(total);
+        low..high.max(low)
+    };
+    for rect in doc.line_rects(index)? {
+        let rect = page_box.on_image(&rect);
+        let columns = span(rect.x, rect.width, width);
+        for row in span(rect.y, rect.height, height) {
+            covered[row * width + columns.start..row * width + columns.end].fill(true);
+        }
+    }
+    let ink = glyph_ink(&gray.bytes, width, &covered);
+    Ok(ink as f64 >= HIDDEN_MIN_GLYPH_INK * gray.bytes.len() as f64)
+}
+
+/// 没被罩住的深色像素里，落在像字的小连通块（四邻接）里的个数。像字：外框高不到 24、宽不到 160 像素
+/// （按 1024 的页图），至少 3 个像素；照片、图表的大块和零星的噪点都不算。
+fn glyph_ink(gray: &[u8], width: usize, covered: &[bool]) -> usize {
+    let dark = |at: usize| !covered[at] && gray[at] < HIDDEN_INK;
+    let mut seen = vec![false; gray.len()];
+    let mut stack = Vec::new();
+    let mut ink = 0;
+    for start in 0..gray.len() {
+        if seen[start] || !dark(start) {
+            continue;
+        }
+        seen[start] = true;
+        stack.push(start);
+        let (mut area, mut left, mut right, mut top, mut bottom) =
+            (0, usize::MAX, 0, usize::MAX, 0);
+        while let Some(at) = stack.pop() {
+            area += 1;
+            let (x, y) = (at % width, at / width);
+            (left, right, top, bottom) = (left.min(x), right.max(x), top.min(y), bottom.max(y));
+            let neighbours = [
+                (x > 0).then(|| at - 1),
+                (x + 1 < width).then(|| at + 1),
+                (y > 0).then(|| at - width),
+                (at + width < gray.len()).then(|| at + width),
+            ];
+            for next in neighbours.into_iter().flatten() {
+                if !seen[next] && dark(next) {
+                    seen[next] = true;
+                    stack.push(next);
+                }
+            }
+        }
+        if bottom - top < 24 && right - left < 160 && area >= 3 {
+            ink += area;
+        }
+    }
+    ink
+}
+
 // 字符范围沿用 Pith 的乱码检查。
 pub(crate) fn text_quality(text: &str, garbled_min_fraction: f64) -> (usize, bool) {
     let (mut total, mut bad) = (0, 0);
@@ -282,7 +358,27 @@ pub(crate) fn text_quality(text: &str, garbled_min_fraction: f64) -> (usize, boo
 
 #[cfg(test)]
 mod tests {
-    use super::text_quality;
+    use super::{glyph_ink, text_quality};
+
+    #[test]
+    fn glyph_ink_counts_small_blobs_outside_the_text_layer_only() {
+        let width = 400;
+        let mut gray = vec![255u8; width * 100];
+        let mut paint = |x0: usize, y0: usize, w: usize, h: usize| {
+            for y in y0..y0 + h {
+                gray[y * width + x0..y * width + x0 + w].fill(0);
+            }
+        };
+        paint(10, 10, 4, 6); // 像字：24 个像素
+        paint(30, 10, 4, 6); // 像字，但在文字层的框里
+        paint(60, 10, 1, 2); // 噪点
+        paint(100, 10, 200, 30); // 大块：图、照片
+        let mut covered = vec![false; gray.len()];
+        for y in 8..20 {
+            covered[y * width + 28..y * width + 36].fill(true);
+        }
+        assert_eq!(glyph_ink(&gray, width, &covered), 24);
+    }
 
     #[test]
     fn text_quality_uses_pith_character_classes_and_strict_threshold() {

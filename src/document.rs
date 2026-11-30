@@ -126,6 +126,10 @@ impl Document {
         self.0.split(pages, cancel)
     }
 
+    pub(crate) fn line_rects(&self, page: u32) -> Result<Vec<crate::edit::Rect>, Error> {
+        self.0.line_rects(page)
+    }
+
     pub(crate) fn page(&self, page: u32) -> Result<(Option<String>, String, bool), Error> {
         self.0.page(page)
     }

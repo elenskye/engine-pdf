@@ -45,6 +45,31 @@ pub struct OcrText {
     pub lines: Vec<OcrLine>,
 }
 
+/// 置信度最低的一档：Vision 只给 0.3、0.5、1 三档，低于它的就是 0.3。
+const LOW_LINE: f32 = 0.4;
+/// 最低一档的行占识别出的字达到这个比例，这一页就算识别得不准（站主 2026-11-30 定）。
+/// 真实论文做成扫描件量过：600 像素的中文页漏字 22%–45%，这一档占 22%–82%；清晰扫描不到 4%。
+const UNCERTAIN_SHARE: f64 = 0.15;
+
+impl OcrText {
+    /// 这页识别得不太准，可能有错字、漏字：置信度最低一档（Vision 给 0.3）的行占识别出的字 15% 以上。
+    pub fn uncertain(&self) -> bool {
+        uncertain(&self.lines)
+    }
+}
+
+pub(crate) fn uncertain<'a>(lines: impl IntoIterator<Item = &'a OcrLine>) -> bool {
+    let (mut low, mut total) = (0, 0);
+    for line in lines {
+        let characters = line.text.chars().filter(|c| !c.is_whitespace()).count();
+        total += characters;
+        if line.confidence < LOW_LINE {
+            low += characters;
+        }
+    }
+    total > 0 && low as f64 >= UNCERTAIN_SHARE * total as f64
+}
+
 /// Vision 返回的一行文字。
 #[derive(Debug, serde::Serialize)]
 pub struct OcrLine {
@@ -82,4 +107,38 @@ pub fn searchable(
     progress: &dyn Fn(u32),
 ) -> Result<Vec<u8>, crate::Error> {
     crate::sys::searchable(doc, pages, opts, cancel, progress)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OcrBounds, OcrLine, uncertain};
+
+    fn line(text: &str, confidence: f32) -> OcrLine {
+        let bounds = OcrBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        };
+        OcrLine {
+            text: text.into(),
+            confidence,
+            bounds,
+        }
+    }
+
+    #[test]
+    fn a_page_is_uncertain_when_the_lowest_tier_holds_15_percent_of_the_characters() {
+        // 0.5 一档（中文清晰扫描常见）不算低。
+        assert!(!uncertain(&[
+            line("北面的山脊", 0.5),
+            line("东岸的薄雾", 1.0)
+        ]));
+        // 最低一档 3 个字 / 共 20 个字 = 15%。
+        let lines = [line("abc", 0.3), line("defghijklmnopqrst", 1.0)];
+        assert!(uncertain(&lines));
+        let lines = [line("ab c", 0.3), line("defghijklmnopqrstu v", 1.0)];
+        assert!(!uncertain(&lines), "2 / 21 不到 15%，空白不算字");
+        assert!(!uncertain(&[]));
+    }
 }

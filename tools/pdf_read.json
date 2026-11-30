@@ -17,7 +17,7 @@
     },
     "required": ["file"]
   },
-  "result": "Markdown 按页给出文字。data 附页码、页标签、来源、单页错误和附件名。默认附非空白成功页的 JPEG 图，最多 max_images 张，超出的页注明 image_omitted。长页的 Markdown 和 data 各给同一段最多 4000 字的摘录，全文作 UTF-8 文本附件。省略 pages 时，Output.next 带下一批的 start_page 并保留选项。",
+  "result": "Markdown 按页给出文字。data 附页码、页标签、来源、单页错误和附件名。默认附非空白成功页的 JPEG 图，最多 max_images 张，超出的页注明 image_omitted。文字层只有几行而页图上还有大段字（像盖了声明的扫描页）、或本机识别不太准的页，后面加一句提示，data 标 note。长页的 Markdown 和 data 各给同一段最多 4000 字的摘录，全文作 UTF-8 文本附件。省略 pages 时，Output.next 带下一批的 start_page 并保留选项。",
   "result_schema": {
     "type": "object",
     "properties": {
@@ -33,7 +33,8 @@
             "image_attachment": {"type": "string"},
             "text_attachment": {"type": "string"},
             "image_omitted": {"type": "boolean", "description": "这一页要附图，但这次的张数满了。"},
-            "error": {"type": "object"}
+            "error": {"type": "object"},
+            "note": {"type": "string", "enum": ["hidden_text", "uncertain_ocr"], "description": "hidden_text：文字层可能不是正文，页图上还有大段字；uncertain_ocr：本机识别置信度偏低。"}
           },
           "required": ["index", "source"]
         },

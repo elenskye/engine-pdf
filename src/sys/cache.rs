@@ -32,6 +32,8 @@ pub(crate) enum Key {
     Layer(u32),
     /// 页面是不是近乎全白以外的扫描页、整页图。
     Scanned(u32),
+    /// 文字层只有几行、页图上还有大段字（`read::hidden_text`）。
+    Hidden(u32),
     /// 查找用的 Vision 结果，按识别语言分开。
     Vision(u32, Vec<String>),
 }

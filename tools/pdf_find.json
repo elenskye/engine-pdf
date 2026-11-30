@@ -15,7 +15,7 @@
     },
     "required": ["file", "query"]
   },
-  "result": "Markdown 按页列出命中原文及前后文。data 给精确或按词方式、来源、物理页码、可选页标签和按行分开的原 PDF 坐标框。框无法核实时仍返回命中，可按页定位。结果截断时可提高 max_hits 或缩小 pages。",
+  "result": "Markdown 按页列出命中原文及前后文。data 给精确或按词方式、来源、物理页码、可选页标签和按行分开的原 PDF 坐标框。字少的页页图上还有大段字、或本机识别不太准时，末尾加提示，data 附 notes。框无法核实时仍返回命中，可按页定位。结果截断时可提高 max_hits 或缩小 pages。",
   "result_schema": {
     "type": "object",
     "properties": {
@@ -52,7 +52,15 @@
         "maxItems": 100
       },
       "total": {"type": "integer", "minimum": 0, "maximum": 4294967295},
-      "truncated": {"type": "boolean"}
+      "truncated": {"type": "boolean"},
+      "notes": {
+        "type": "object",
+        "properties": {
+          "hidden_text": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 4294967295}, "description": "文字层只有几行、页图上还有大段字的页：只在文字层里找了。"},
+          "uncertain_ocr": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 4294967295}, "description": "本机识别置信度偏低的页：可能漏找。"}
+        },
+        "description": "没有要提示的页时不给。"
+      }
     },
     "required": ["hits", "total", "truncated"]
   },

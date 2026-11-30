@@ -29,6 +29,23 @@ pub struct Location {
     pub rects: Vec<Rect>,
 }
 
+/// 查找时顺带看出来的、该告诉模型的页（`pdf_find` 据此写提示），页码升序。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Notes {
+    /// 文字层只有几行、页图上还有大段字不在文字层里的页（像盖了声明的扫描页）：只在文字层里找了。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hidden_text: Vec<u32>,
+    /// 本机识别得不太准的页（见 [`crate::OcrText::uncertain`]）：可能漏找、找错。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub uncertain_ocr: Vec<u32>,
+}
+
+impl Notes {
+    pub fn is_empty(&self) -> bool {
+        self.hidden_text.is_empty() && self.uncertain_ocr.is_empty()
+    }
+}
+
 /// 在指定物理页内找整句，整个范围无整句命中时找同页共现词。
 /// 回调依次收到处理页数和刚处理完的物理页码。
 pub fn find(
@@ -38,6 +55,44 @@ pub fn find(
     options: &Options,
     cancel: &Cancel,
     progress: &dyn Fn(usize, u32),
+) -> Result<Found<Location>, Error> {
+    search(doc, pages, query, options, cancel, progress, None)
+}
+
+/// 同 [`find`]，另交回该告诉模型的页。多看一眼字少的页的页图，略慢一点。
+pub fn find_noted(
+    doc: &Document,
+    pages: &[u32],
+    query: &Query,
+    options: &Options,
+    cancel: &Cancel,
+    progress: &dyn Fn(usize, u32),
+) -> Result<(Found<Location>, Notes), Error> {
+    let mut notes = Notes::default();
+    let found = search(
+        doc,
+        pages,
+        query,
+        options,
+        cancel,
+        progress,
+        Some(&mut notes),
+    )?;
+    for pages in [&mut notes.hidden_text, &mut notes.uncertain_ocr] {
+        pages.sort_unstable();
+        pages.dedup();
+    }
+    Ok((found, notes))
+}
+
+fn search(
+    doc: &Document,
+    pages: &[u32],
+    query: &Query,
+    options: &Options,
+    cancel: &Cancel,
+    progress: &dyn Fn(usize, u32),
+    notes: Option<&mut Notes>,
 ) -> Result<Found<Location>, Error> {
     if !cfg!(target_os = "macos") {
         return Err(Error::Unsupported);
@@ -49,7 +104,7 @@ pub fn find(
     }
     let mut finder = Finder::new(query);
     if !normalize(&query.text).text.is_empty() {
-        crate::sys::scan_find(doc, pages, options, cancel, progress, &mut finder)?;
+        crate::sys::scan_find(doc, pages, options, cancel, progress, &mut finder, notes)?;
     }
     Ok(finder.finish())
 }

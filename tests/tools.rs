@@ -356,6 +356,86 @@ fn host_passwords_and_read_continuation_are_scoped_to_the_call() {
     assert!(last.next.is_none());
 }
 
+/// 仿 JSTOR：第 1 页是一张满是「字」的图（一行行 3×5 的黑块）上盖一行声明，第 2 页只有这行声明。
+fn stamped_scan() -> Vec<u8> {
+    let (width, height) = (300, 400);
+    let mut bits = vec![0xffu8; width / 8 * height + height]; // 1 位灰度，每行补齐到整字节
+    let stride = width.div_ceil(8);
+    for line in (20..380).step_by(10) {
+        for glyph in (20..280).step_by(5) {
+            for y in line..line + 5 {
+                for x in glyph..glyph + 3 {
+                    bits[y * stride + x / 8] &= !(0x80 >> (x % 8));
+                }
+            }
+        }
+    }
+    let hex = bits[..stride * height]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let stamp = "BT /F1 7 Tf 150 20 Td (This content downloaded from 128.111.121.42 on Thu, 17 Mar 2016) Tj ET";
+    let scan = format!(
+        "q 612 0 0 792 0 0 cm BI /W {width} /H {height} /CS /G /BPC 1 /F /AHx ID {hex}> EI Q {stamp}"
+    );
+    engine_pdf::samples::raw_pdf(
+        "",
+        &[
+            ("/MediaBox [0 0 612 792]", &scan),
+            ("/MediaBox [0 0 612 792]", stamp),
+        ],
+    )
+}
+
+#[test]
+fn results_say_when_the_text_layer_is_only_a_stamp_on_a_scan() {
+    let cancel = Cancel::new();
+    let prices = Prices::default();
+    let host = Host {
+        files: [
+            ("stamped".into(), stamped_scan()),
+            ("text".into(), Sample::TextEn.generate().unwrap()),
+        ]
+        .into(),
+        secrets: BTreeMap::new(),
+        yes: true,
+    };
+    let ctx = host.ctx(&cancel, &prices);
+    let read = tools::call(
+        "pdf_read",
+        &json!({"file":"stamped","pages":[1,2],"images":false}),
+        &ctx,
+    )
+    .unwrap();
+    let pages = read.data["pages"].as_array().unwrap();
+    assert_eq!(pages[0]["source"], "text");
+    assert_eq!(pages[0]["note"], "hidden_text");
+    assert!(pages[1].get("note").is_none(), "只有那行声明的页不提示");
+    assert_eq!(read.text.matches("用 pdf_ocr 识别这一页").count(), 1);
+
+    let found = tools::call(
+        "pdf_find",
+        &json!({"file":"stamped","query":"content downloaded"}),
+        &ctx,
+    )
+    .unwrap();
+    assert_eq!(found.data["total"], 2);
+    assert_eq!(found.data["notes"], json!({"hidden_text": [1]}));
+    assert!(found.text.contains("第 1 页的文字层只有几行"));
+
+    let plain = tools::call("pdf_read", &json!({"file":"text","images":false}), &ctx).unwrap();
+    assert!(
+        plain.data["pages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|page| page.get("note").is_none())
+    );
+    assert!(!plain.text.contains("提示"));
+    let found = tools::call("pdf_find", &json!({"file":"text","query":"harbor"}), &ctx).unwrap();
+    assert!(found.data.get("notes").is_none());
+}
+
 /// 测试不碰所有 App 共用的账本。
 fn quiet() -> Options {
     Options {

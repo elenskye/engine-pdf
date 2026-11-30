@@ -52,6 +52,12 @@ pub(super) fn info(
     Ok(out)
 }
 
+/// 文字层只有几行、页图上还有大段字（`read::hidden_text`）时加在那一页后面。
+const HIDDEN_TEXT: &str = "提示：这页的文字层只有这几行，页图上还有大段字不在文字层里（像是扫描页）。要读正文，用 pdf_ocr 识别这一页，或用 pdf_mathpix。";
+/// 本机识别不太准（`OcrText::uncertain`）时加在那一页后面。
+pub(super) const UNCERTAIN_OCR: &str =
+    "提示：这页本机识别的置信度偏低，可能有错字、漏字；要准的话用 pdf_mathpix（要花钱）。";
+
 fn image_attachment(out: &mut Output, name: &str, image: Image) -> String {
     let (extension, mime) = match image.format {
         ImageFormat::Jpeg => ("jpg", "image/jpeg"),
@@ -130,10 +136,22 @@ pub(super) fn read(
         if let Some(label) = read.label {
             record["label"] = json!(label);
         }
+        let mut note = None;
         let (source, text) = match read.content {
-            Content::Text(text) => ("text", text),
+            Content::Text(text) => {
+                // 提示只是锦上添花：看页图出错就当没有。
+                if crate::read::hidden_text(&doc, read.index, &text).unwrap_or(false) {
+                    note = Some(("hidden_text", HIDDEN_TEXT));
+                }
+                ("text", text)
+            }
             Content::SearchableText(text) => ("ocr", text),
-            Content::Ocr(result) => ("ocr", result.text),
+            Content::Ocr(result) => {
+                if result.uncertain() {
+                    note = Some(("uncertain_ocr", UNCERTAIN_OCR));
+                }
+                ("ocr", result.text)
+            }
             Content::Blank => {
                 out.text.push_str("空白页。\n");
                 ("blank", String::new())
@@ -160,6 +178,10 @@ pub(super) fn read(
                 out.attachments
                     .push(attachment(path, "text/plain", text.into_bytes()));
             }
+        }
+        if let Some((kind, hint)) = note {
+            let _ = writeln!(out.text, "\n{hint}");
+            record["note"] = json!(kind);
         }
         if let Some(image) = read.image {
             record["image_attachment"] = json!(image_attachment(&mut out, &name, image));
@@ -245,7 +267,14 @@ pub(super) fn ocr(
             }
         }
         out.text.push('\n');
+        let uncertain = ocr.uncertain();
+        if uncertain {
+            let _ = writeln!(out.text, "\n{UNCERTAIN_OCR}");
+        }
         let mut record = json!({"index":page, "confidence":ocr.confidence, "lines":ocr.lines});
+        if uncertain {
+            record["note"] = json!("uncertain_ocr");
+        }
         if let Some(label) = label {
             record["label"] = json!(label);
         }

@@ -88,6 +88,10 @@ impl Pdf {
         match self.0 {}
     }
 
+    pub(crate) fn line_rects(&self, _: u32) -> Result<Vec<crate::edit::Rect>, Error> {
+        match self.0 {}
+    }
+
     pub(crate) fn ocr(&self, _: u32, _: &OcrOptions, _: bool) -> Result<Vec<Observation>, Error> {
         match self.0 {}
     }
@@ -113,6 +117,7 @@ pub(crate) fn scan_find(
     _: &crate::Cancel,
     _: &dyn Fn(usize, u32),
     _: &mut engine_core::find::Finder<crate::find::Location>,
+    _: Option<&mut crate::find::Notes>,
 ) -> Result<(), crate::Error> {
     Err(crate::Error::Unsupported)
 }

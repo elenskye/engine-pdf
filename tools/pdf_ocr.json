@@ -11,7 +11,7 @@
     },
     "required": ["file", "pages"]
   },
-  "result": "Markdown 按页给出识别文本和置信度。data 附页码、可选页标签、平均置信度及各行文字和框。长页的 Markdown 给摘录，data 保留所有行。超出页数上限时分批传 pages。",
+  "result": "Markdown 按页给出识别文本和置信度。data 附页码、可选页标签、平均置信度及各行文字和框。识别不太准的页加一句提示，data 标 note。长页的 Markdown 给摘录，data 保留所有行。超出页数上限时分批传 pages。",
   "result_schema": {
     "type": "object",
     "properties": {
@@ -39,7 +39,8 @@
                 },
                 "required": ["text", "confidence", "bounds"]
               }
-            }
+            },
+            "note": {"type": "string", "enum": ["uncertain_ocr"], "description": "本机识别置信度偏低：最低一档的行占识别出的字 15% 以上。"}
           },
           "required": ["index", "confidence", "lines"]
         },

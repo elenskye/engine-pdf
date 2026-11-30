@@ -281,6 +281,11 @@ impl Pdf {
         })
     }
 
+    /// 文字层每一行的框（PDF 坐标）。
+    pub(crate) fn line_rects(&self, page: u32) -> Result<Vec<crate::edit::Rect>, Error> {
+        self.with_page(page, |native_page| Ok(super::find::line_rects(native_page)))
+    }
+
     pub(crate) fn ocr(
         &self,
         page: u32,
