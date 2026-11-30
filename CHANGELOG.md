@@ -2,6 +2,15 @@
 
 记录各版本的公共接口变化和 App 升级事项。
 
+## v1.0.1
+
+- **工具结果提示换用 `pdf_ocr` / `pdf_mathpix`**（站主 2026-11-30 定门槛，design §2.4）：只在结果里加一句、data 里标一下，不改分类、不自动识别、不自动花钱。
+  - 文字层少于 500 字、页图上文字层框外像字的小块占整页 2.5% 以上（盖了声明的扫描页）：`pdf_read` 那一页后面提示，data 标 `note: "hidden_text"`；`pdf_find` 末尾列出这些页（只在文字层里找了），data 附 `notes.hidden_text`。
+  - 本机识别最低一档置信度（0.3）的行占识别出的字 15% 以上：`pdf_read`（开了 `ocr`）、`pdf_ocr` 那一页后面提示，data 标 `note: "uncertain_ocr"`；`pdf_find` 附 `notes.uncertain_ocr`。
+- **Rust 新加**：`OcrText::uncertain()`；`find::find_noted` 交回 `(Found<Location>, find::Notes)`（`find::find` 不变、不多花时间）。
+- 工具说明没改；三个工具的 `result` 和 `result_schema` 多了上面的字段。别的接口和默认行为不变。
+- **App 升级要改的**：没有。按工具名覆盖了说明的照旧；直接把 `data` 交给模型或界面的，多出的 `note`、`notes` 可以不管。
+
 ## v1.0.0（完全体，跟着 Peck 1.4.0）
 
 - **完全体**：Peck 1.4.0、Pith 1.2.0、Pomelo 1.2.0 都照工具包接上，各自删掉了自己的 PDF 实现。开发状态到此结束，之后在三个 App 使用中维护；不冻结接口，改名、删掉、改已有行为的照旧先问站主（总仓库 `decisions/0015`、`0009`）。

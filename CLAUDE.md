@@ -140,7 +140,7 @@ engine-pdf 是 Peck、Pith、Pomelo 共用的 Mac PDF 引擎（独立 Rust 库�
 | `HANDOFF.md` | 每轮做完更新：当前状态、测试结果、没验的、等站主的、下一步 |
 | `ROADMAP.md` | 版本与 Phase 表、各 App 接入进度、用户验收清单 |
 | `CHANGELOG.md` | 每个发出去的版本：公共接口和工具清单的变化、App 升级要改什么 |
-| `docs/design.md` | 设计稿：工具清单、Rust 接口、原生实现、云端交界、迁移、验收 |
+| `docs/design.md` | 设计稿：Rust 接口、本机实现、Mathpix、编辑、PDFium 级、工具包、验收、实测结论 |
 | `tools/*.json` | 工具清单，一个工具一份（给模型的说明、参数、结果、错误、费用、确认、例子） |
 | `docs/toolkit.md` | 工具包的接线说明：App 交什么、键名、费用和确认、命令行、Web 查找 |
 | `docs/decisions/` | 选型决定，一事一文 |

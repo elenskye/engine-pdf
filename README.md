@@ -2,12 +2,12 @@
 
 Peck、Pith、Pomelo 共用的 Mac PDF 引擎。Rust 库负责读取、查找、识别和保存编辑结果，`web/` 提供无样式的 PDF.js 查找和编辑套件。界面、文件权限、业务数据、费用确认和记账由各 App 管理。
 
-> 最新 tag 为 **v1.0.0：完全体**。Peck、Pith、Pomelo 都照工具包接上、删掉了各自的 PDF 实现，开发状态到此结束，之后在三个 App 使用中维护（不冻结接口，总仓库 `docs/decisions/0015`）。本地放在引擎总仓库 `personal-engine-studio/` 下，是独立的 Git 仓库。进度见 [ROADMAP.md](ROADMAP.md)，交接见 [HANDOFF.md](HANDOFF.md)。
+> 最新 tag 为 **v1.0.1**。v1.0.0 是完全体：Peck、Pith、Pomelo 都照工具包接上、删掉了各自的 PDF 实现，开发状态到此结束，之后在三个 App 使用中维护（不冻结接口，总仓库 `docs/decisions/0015`）。本地放在引擎总仓库 `personal-engine-studio/` 下，是独立的 Git 仓库。进度见 [ROADMAP.md](ROADMAP.md)，交接见 [HANDOFF.md](HANDOFF.md)。
 
 ## 能做什么
 
 - **打开**：路径或字节；损坏、要密码、不是 PDF 都有明确的错。
-- **取字**：逐页取文字层，每页标明是原文、空白、没取到字（扫描页、图）还是读失败；只有几个字的页，字也交回去。页码是原文件的物理页码，另给页标签。开了 `pdfium` 时，PDFKit 在部分期刊取丢的 fi、fl 连字会补回来（`decisions/0022`）。
+- **取字**：逐页取文字层，每页标明是原文、空白、没取到字（扫描页、图）还是读失败；只有几个字的页，字也交回去。页码是原文件的物理页码，另给页标签。开了 `pdfium` 时，PDFKit 在部分期刊取丢的 fi、fl 连字会补回来（`decisions/0022`）。扫描页上只盖了几行字（JSTOR 那种声明）、或本机识别不太准时，交给模型的结果会提示换用 `pdf_ocr`、`pdf_mathpix`（不自动识别、不自动花钱）。
 - **查找**：`find::find`（工具 `pdf_find`）和阅读器的查找条用同一套匹配：简繁、全角半角、连字、行尾断词都能找到，整句没有时按同页的词找。交回原文、物理页码、页标签和每行的坐标框；扫描页用可搜索层或本机 Vision 现做识别；同一份文件再查走内存缓存。
 - **页图**：逐页读取时默认每页都附一张 1568px 的 JPEG（空白页、读失败的页除外），看不看由模型决定；任意页也能单独画成 JPEG、PNG 或灰度像素，范围和阅读器看到的一样（CropBox、带旋转）。
 - **拆页**：把指定页复制成一份新 PDF（给 Mathpix 只传这几页用）；统计哪些页有图片。
@@ -22,16 +22,16 @@ Peck、Pith、Pomelo 共用的 Mac PDF 引擎。Rust 库负责读取、查找、
 
 ## App 怎么引用
 
-钉住已发布的 tag（`docs/decisions/0002`）。v1.0.0 对应以下配置。
+钉住已发布的 tag（`docs/decisions/0002`）。
 
 ```toml
 [dependencies]
-engine-pdf = { git = "https://github.com/elenskye/engine-pdf", tag = "v1.0.0" }
+engine-pdf = { git = "https://github.com/elenskye/engine-pdf", tag = "v1.0.1" }
 ```
 
 升级改 tag，回退改回上一个 tag。每版接口变化见 `CHANGELOG.md`。
 
-接入 Web 编辑器的 App 从同一个引擎 tag 构建离线包。`pnpm --dir web install --frozen-lockfile` 安装构建依赖，`pnpm --dir web build` 生成模块和声明，`pnpm --dir web pack` 生成可用 `pnpm add <包路径>` 安装的包。App 提供 `pdfjs-dist` 6.5（已验 6.5.438）、`pdf_viewer.css` 及 worker 等本地资源。挂载和改动单接口见 `docs/design.md` §7.5。
+接入 Web 编辑器的 App 从同一个引擎 tag 构建离线包。`pnpm --dir web install --frozen-lockfile` 安装构建依赖，`pnpm --dir web build` 生成模块和声明，`pnpm --dir web pack` 生成可用 `pnpm add <包路径>` 安装的包。App 提供 `pdfjs-dist` 6.5（已验 6.5.438）、`pdf_viewer.css` 及 worker 等本地资源。挂载和改动单接口见 `docs/design.md` §4.5。
 
 ## 工具包和命令行
 
@@ -86,7 +86,7 @@ PDFIUM_STATIC_LIB_PATH="$PWD/local/pdfium/pdfium-mac-arm64/lib" \
 cargo run --features samples --example make_samples
 ```
 
-生成的样本在 `samples/out/`。App 的测试可以开 `samples` feature：`Sample::generate()` 拿字节，`Sample::source_text(page)` 拿那一页的已知文字，`samples::raw_pdf` 手写边界页。样本清单见 `docs/design.md` §5.1。
+生成的样本在 `samples/out/`。App 的测试可以开 `samples` feature：`Sample::generate()` 拿字节，`Sample::source_text(page)` 拿那一页的已知文字，`samples::raw_pdf` 手写边界页。样本清单见 `docs/design.md` §7.1。
 
 ```bash
 cargo run --release --example probe -- samples/out/mixed.pdf --pages 1-10 --ocr --text --render samples/out/probe

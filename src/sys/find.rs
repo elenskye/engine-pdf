@@ -1,4 +1,4 @@
-//! 逐物理页查找：每页取哪份文字、命中处的框从哪来（design §9.2，`decisions/0021`、`0022`）。
+//! 逐物理页查找：每页取哪份文字、命中处的框从哪来（design §6.2，`decisions/0021`、`0022`）。
 
 use std::cell::OnceCell;
 use std::ops::Range;

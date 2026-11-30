@@ -1,6 +1,6 @@
 # 工具包接线说明
 
-适用 engine-pdf v1.0.0（完全体，之后在使用中维护）。每个工具的参数、结果、错误、费用、确认和例子在 `tools/*.json`，总览见 [design §9](design.md#9-agent-工具包和-pdf_findv070)。页码一律是原文件的物理页码（从 1 起），页标签另给；坐标单位 pt、左下原点、含 CropBox 偏移。
+适用 engine-pdf v1.0.x。每个工具的参数、结果、错误、费用、确认和例子在 `tools/*.json`，总览见 [design §6](design.md#6-agent-工具包和-pdf_find)。页码一律是原文件的物理页码（从 1 起），页标签另给；坐标单位 pt、左下原点、含 CropBox 偏移。
 
 ## Rust
 
@@ -28,7 +28,7 @@ App 在自己的界面里把 `pdf_find` 的框画到页图上：`Document::page_
 | `prices` | 改单价时填，Mathpix 是服务 `Mathpix`、单位 `page` |
 | `progress` | 本机长任务按页报，Mathpix 按服务状态报 |
 
-结果：`Output.text` 是给模型的 Markdown，`data` 是结构化结果，`attachments` 是页图、新 PDF、识别件（存到哪由 App 定），`next` 原样作为下一次参数。失败看 `ToolError` 的 `kind`、`message`、`hint`、`retry`，花了钱的失败带 `usage`。
+结果：`Output.text` 是给模型的 Markdown，`data` 是结构化结果，`attachments` 是页图、新 PDF、识别件（存到哪由 App 定），`next` 原样作为下一次参数。`pdf_read`、`pdf_ocr`、`pdf_find` 的结果里可能有一句提示（文字层可能不是正文、本机识别可能不准，data 里是 `note` / `notes`，判断见 design §2.4），原样交给模型就行。失败看 `ToolError` 的 `kind`、`message`、`hint`、`retry`，花了钱的失败带 `usage`。
 
 ## 密码和密钥
 
@@ -75,12 +75,11 @@ cargo run --bin engine-pdf -- call pdf_mathpix '{"file":"samples/out/mixed.pdf",
 
 | App | 给模型的工具 | `pdfium` | 另外 |
 | --- | --- | --- | --- |
-| Peck 1.4.0 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_ocr`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_fields`、`pdf_mathpix_quote`、`pdf_mathpix` | 不开 | 说明用引擎原文、不覆盖；`pdf_read` 的 `max_images` 按模型窗口覆盖默认值和上限（每 5 万 token 一张，看不了图的不画图、不给 `pdf_render`）；`pdf_mathpix` 自己走 `prepare` → Peck 的审批卡片 → `approve` + `run`，子代理和 ONE SHOT 要问的直接拒；`Files` 照 Peck 的 `read_file` 边界；正式版用共用账本，开发版 `Ledger::At(数据目录)` |
-| Pomelo 1.2.0 | 柚子：`pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_mathpix_quote`、`pdf_mathpix` | 开 | 建索引、Pub2MD 用 Rust 接口；`pomelo_file` 不再管 PDF |
-| Pith 1.2.0 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_mathpix_quote`、`pdf_mathpix`；阅读器查找走 `pdf_find` | 开 | 后台取字用 Rust 接口；阅读器用 `web/` 套件（标注交给 App 存、跳页亮框），按物理页跳、按 `rects` 高亮，空框也能跳页 |
+| Peck 1.4 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_ocr`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_fields`、`pdf_mathpix_quote`、`pdf_mathpix` | 不开 | 说明用引擎原文、不覆盖；`pdf_read` 的 `max_images` 按模型窗口覆盖默认值和上限（每 5 万 token 一张，看不了图的不画图、不给 `pdf_render`）；`pdf_mathpix` 自己走 `prepare` → Peck 的审批卡片 → `approve` + `run`，子代理和 ONE SHOT 要问的直接拒；`Files` 照 Peck 的 `read_file` 边界；正式版用共用账本，开发版 `Ledger::At(数据目录)` |
+| Pomelo 1.2 | 柚子：`pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_mathpix_quote`、`pdf_mathpix` | 开 | 建索引、Pub2MD 用 Rust 接口；`pomelo_file` 不再管 PDF |
+| Pith 1.2 | `pdf_info`、`pdf_read`、`pdf_render`、`pdf_find`、`pdf_outline`、`pdf_annotations`、`pdf_mathpix_quote`、`pdf_mathpix`；阅读器查找走 `pdf_find` | 开 | 后台取字用 Rust 接口；阅读器用 `web/` 套件（标注交给 App 存、跳页亮框），按物理页跳、按 `rects` 高亮，空框也能跳页 |
 
 - 改文件的工具（`pdf_edit`、`pdf_redact`、拆拼、照片打包、可搜索副本）三家都还没给模型；要给时先定新文件存哪、要不要审批。
-- 计划和验收在 `ROADMAP.md`，调用点怎么换在 design §4。
 
 ## PDFium、缓存和速度
 
@@ -88,9 +87,9 @@ cargo run --bin engine-pdf -- call pdf_mathpix '{"file":"samples/out/mixed.pdf",
 - **缓存**：查找按文件内容记住每页文字、字框和识别结果（约 64 MiB，进程内），同一份文件再查很快；84 页杂志第一次约 3.6 秒，第二次 0.5 秒。
 - **扫描件**：没有可搜索层的扫描页第一次查找要现做识别（每页约 0.5 秒；进程里第一次用识别模型要等 16–33 秒）。扫描书常查的，先用 `pdf_searchable` 存可搜索副本；只想查原文传 `ocr:false`。
 
-## Web：标注交给 App 存、跳页亮框、目录（v0.9.0）
+## Web：标注交给 App 存、跳页亮框、目录
 
-- `new AppMarks(viewer, { onCreate, onSelect, onMove })`：App 自己存标注（不进 `Plan`、不写文件）。`setMarks(marks)` 交全部（每次存好、改好、删好再交一次）；`setTool("select" | "highlight" | … | "arrow")`、`setStyle({ color, width, fontSize })`；`select(id, scroll)`。工具画完调 `onCreate(draft)`（物理页、PDF 坐标的框和线，文字标注带 `selected`），点选调 `onSelect(id)`，拖着挪了调 `onMove(id, { rects, points })`。浮动工具条：`selectionBox()` 给选区的位置，`fromSelection(kind)` 把选区做成草稿。样式由 App 定：`.engine-pdf-mark[data-kind]`、`[data-selected]`、`.engine-pdf-mark-fill`、`-note`、`-text`、`-outline`、`-draft`、`-handle`、`-editor`；SVG 里的颜色是 `currentColor`（`AppMark.color`）。v0.10.0 加的（都要 App 选用）：`onResize(id, { rects, points })` 出拉大小的手柄（容器上 `data-engine-mark-handle` 换光标）；`acrossPages: true` 认跨页选区，草稿和 `AppMark` 的 `continues` 是后面几页的框；`onText(id, text)` + `editText(id)`（双击文本框也行）在页上写文本框的字。`EditorViewer.goToPoint(page, { x, y })` 回到 `updateviewarea` 记下的 `location.top`、`left`。
+- `new AppMarks(viewer, { onCreate, onSelect, onMove })`：App 自己存标注（不进 `Plan`、不写文件）。`setMarks(marks)` 交全部（每次存好、改好、删好再交一次）；`setTool("select" | "highlight" | … | "arrow")`、`setStyle({ color, width, fontSize })`；`select(id, scroll)`。工具画完调 `onCreate(draft)`（物理页、PDF 坐标的框和线，文字标注带 `selected`），点选调 `onSelect(id)`，拖着挪了调 `onMove(id, { rects, points })`。浮动工具条：`selectionBox()` 给选区的位置，`fromSelection(kind)` 把选区做成草稿。样式由 App 定：`.engine-pdf-mark[data-kind]`、`[data-selected]`、`.engine-pdf-mark-fill`、`-note`、`-text`、`-outline`、`-draft`、`-handle`、`-editor`；SVG 里的颜色是 `currentColor`（`AppMark.color`）。另有（都要 App 选用）：`onResize(id, { rects, points })` 出拉大小的手柄（容器上 `data-engine-mark-handle` 换光标）；`acrossPages: true` 认跨页选区，草稿和 `AppMark` 的 `continues` 是后面几页的框；`onText(id, text)` + `editText(id)`（双击文本框也行）在页上写文本框的字。`EditorViewer.goToPoint(page, { x, y })` 回到 `updateviewarea` 记下的 `location.top`、`left`。
 - `viewer.spotlight(page, rects, { scroll: true })`：跳到物理页、亮出几个框（App 的引用回原文用），样式 `.engine-pdf-spot`；`clearSpotlight()`。
 - `readOutline(viewer.document)`：PDF 自己的目录，目标解析成物理页码；只看的缩略图用 `renderThumbnail(document, { source: 0, page, rotate: 0 }, canvas, side)`。
 - 用 Pith 的 `.page` 这类全局类名的 App 注意：PDF.js 的页也叫 `.page`，App 的样式会套上去（Pith 在阅读器的样式里还原）。
