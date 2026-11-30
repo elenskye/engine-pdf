@@ -1,6 +1,6 @@
 # HANDOFF
 
-更新于 2026-11-30。**v1.0.1**（tag `v1.0.1`，没推）：v1.0.0 完全体之后的第一个维护版。站主的需求原件在站主桌面（`【engine-pdf v1.0.1：工具结果里提示模型换用 pdf_ocr / pdf_mathpix】`），本机 Claude 在 Peck 的会话里直接改（总仓库 `decisions/0009`）。Peck、Pomelo 改钉见「下一步」。
+更新于 2026-11-30。**v1.0.1**（tag `v1.0.1`，已推）：v1.0.0 完全体之后的第一个维护版。站主的需求原件在站主桌面（`【engine-pdf v1.0.1：工具结果里提示模型换用 pdf_ocr / pdf_mathpix】`），本机 Claude 在 Peck 的会话里直接改（总仓库 `decisions/0009`）。Peck 1.4.1、Pomelo 1.2.2 已改钉、装了正式版（同一个会话，站主让这边直接改 Pomelo）。
 
 ## 这一版
 
@@ -25,7 +25,7 @@
 
 ## 下一步
 
-- 站主推 engine-pdf（`main` 和 tag `v1.0.1`）。Peck 1.4.1、Pomelo 1.2.2 改钉 `v1.0.1`；Pith 先不改钉，升的时候只改 tag，不用改代码（`CHANGELOG.md`「v1.0.1」「App 升级要改的」）。
+- Pith 还钉 `v1.0.0`：升的时候只改 tag，不用改代码（`CHANGELOG.md`「v1.0.1」「App 升级要改的」）。Peck 1.4.1、Pomelo 1.2.2 改钉后全量测试都过（Peck 391 个、Pomelo 710 个），Pomelo 做了升级测试。
 - 之后只在使用中维护：修 Bug 升补丁号，App 要新东西时照 `CLAUDE.md`「三」，改已有接口先问站主。
 
 ## Mathpix 真跑
