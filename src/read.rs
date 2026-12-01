@@ -118,6 +118,9 @@ pub enum NoTextReason {
     OcrOff,
     /// 文字层是乱码（字体没带文字对照表），且没开 OCR。
     Garbled,
+    /// 文字层被切成一两个字一行（[`fragmented`]，Notion、网页打印成的 PDF 常见），PDFium 也没取到整行，
+    /// 且没开 OCR。`partial` 是这份碎的文字层，字都在、不成句；要读正文就识别这一页。
+    Fragmented,
     /// 页面有内容，但 OCR 未识别出文字。
     NothingRecognized,
 }
@@ -227,7 +230,8 @@ pub(crate) fn classify(
     cancel: &Cancel,
 ) -> Result<Content, Error> {
     let (total, garbled) = text_quality(&text, opts.garbled_min_fraction);
-    if total >= opts.text_min_chars.max(1) && !garbled {
+    let fragmented = !garbled && fragmented(&text);
+    if total >= opts.text_min_chars.max(1) && !garbled && !fragmented {
         return Ok(Content::Text(text));
     }
 
@@ -244,6 +248,7 @@ pub(crate) fn classify(
 
     let reason = match &opts.ocr {
         Ocr::Off if garbled => NoTextReason::Garbled,
+        Ocr::Off if fragmented => NoTextReason::Fragmented,
         Ocr::Off => NoTextReason::OcrOff,
         Ocr::Auto(options) => {
             cancel.check()?;
@@ -253,6 +258,8 @@ pub(crate) fn classify(
             if !result.lines.is_empty() {
                 result.why = if garbled {
                     OcrReason::Garbled
+                } else if fragmented {
+                    OcrReason::Fragmented
                 } else {
                     OcrReason::NoTextLayer
                 };
@@ -341,6 +348,41 @@ fn glyph_ink(gray: &[u8], width: usize, covered: &[bool]) -> usize {
     ink
 }
 
+/// 至少这么多行有字，才看是不是碎行：只有几行的页（标题、图注）一两个字一行很正常。
+const FRAGMENT_MIN_LINES: usize = 20;
+/// 碎片：只有一两个字、全是文字（字母、汉字）的行。表格里的数、符号不算。
+const FRAGMENT_MAX_CHARS: usize = 2;
+/// 碎片占有字的行达到这个比例……（Notion 导出的新闻页 36%–44%，真实论文 888 页最高 20%）
+const FRAGMENT_MIN_SHARE: f64 = 0.30;
+/// ……且平均每行不到这么多个字，才算碎行（Notion 6–7 字，真实论文碎片超过 10% 的页都在 11 字以上）。
+const FRAGMENT_MAX_MEAN: f64 = 10.0;
+
+/// 文字层被切碎了：一行字被拆成很多行，一两个字一行，词也从中间断开（「t / he Trump administrat / ion」）。
+/// Notion、Chrome 打印成的 PDF（Type3 字体）在 PDFKit 里常这样；字都在、不成句，切块、查找、引用都会坏。
+/// 只看文字本身：有字的行至少 20 行，一两个字的碎片行占 30% 以上，且平均每行不到 10 个字。
+/// `read`、`find` 已经照它处理；App 用它认出以前存下的碎文字（比如旧版引擎读过的页）。
+pub fn fragmented(text: &str) -> bool {
+    let (mut lines, mut characters, mut pieces) = (0usize, 0usize, 0usize);
+    for line in text.split(['\n', '\r']) {
+        let (mut count, mut letters) = (0, true);
+        for c in line.chars().filter(|c| !c.is_whitespace()) {
+            count += 1;
+            letters &= c.is_alphabetic();
+        }
+        if count == 0 {
+            continue;
+        }
+        lines += 1;
+        characters += count;
+        if count <= FRAGMENT_MAX_CHARS && letters {
+            pieces += 1;
+        }
+    }
+    lines >= FRAGMENT_MIN_LINES
+        && pieces as f64 >= FRAGMENT_MIN_SHARE * lines as f64
+        && (characters as f64) < FRAGMENT_MAX_MEAN * lines as f64
+}
+
 // 字符范围沿用 Pith 的乱码检查。
 pub(crate) fn text_quality(text: &str, garbled_min_fraction: f64) -> (usize, bool) {
     let (mut total, mut bad) = (0, 0);
@@ -358,7 +400,71 @@ pub(crate) fn text_quality(text: &str, garbled_min_fraction: f64) -> (usize, boo
 
 #[cfg(test)]
 mod tests {
-    use super::{glyph_ink, text_quality};
+    use super::{fragmented, glyph_ink, text_quality};
+
+    /// 把每行切成 `piece` 个字一段，模仿 PDFKit 在 Notion 文件上交回的样子。
+    fn chopped(lines: &[&str], piece: usize) -> String {
+        let mut out = String::new();
+        for line in lines {
+            let chars: Vec<char> = line.chars().collect();
+            for chunk in chars.chunks(piece) {
+                out.extend(chunk);
+                out.push('\n');
+            }
+        }
+        out
+    }
+
+    const PROSE: [&str; 6] = [
+        "A federal judge on Tuesday ruled that the administration violated",
+        "a law prohibiting the use of federal forces for domestic law enforcement.",
+        "In a withering opinion taking aim at the enthusiasm for deployments,",
+        "the judge found that the administration did not comply with the act,",
+        "an 1878 statute that restricts the use of armed forces on the streets.",
+        "There were indeed protests, and some individuals engaged in violence.",
+    ];
+
+    #[test]
+    fn fragmented_layers_are_lines_of_one_or_two_letters() {
+        let prose = PROSE.repeat(4);
+        assert!(!fragmented(&prose.join("\n")), "正常的段落");
+        // 像 Notion：t、l 单独成行，别的字连着（「administrat / ion」「t / he」）
+        let mixed: String = prose
+            .iter()
+            .flat_map(|line| line.chars().chain(['\n']))
+            .flat_map(|c| match c {
+                't' | 'l' => vec!['\n', c, '\n'],
+                c => vec![c],
+            })
+            .collect();
+        assert!(fragmented(&mixed));
+        assert!(fragmented(&chopped(&prose, 2)));
+        // 只有几行的页不看：19 行不看，20 行看
+        let pieces = |n: usize| vec!["t"; n].join("\n");
+        assert!(!fragmented(&pieces(19)));
+        assert!(fragmented(&pieces(20)));
+        // 中文也算
+        let zh = chopped(
+            &[
+                "政治效能感是公民认为自己能够影响政治过程的信念，",
+                "它和收入不平等之间的关系在不同国家并不一样。",
+            ]
+            .repeat(4),
+            2,
+        );
+        assert!(fragmented(&zh));
+        assert!(!fragmented(&["政治效能感是公民认为自己能够影响政治过程的信念，它和收入不平等之间的关系在不同国家并不一样。"; 30].join("\n")));
+    }
+
+    #[test]
+    fn tables_of_numbers_are_not_fragments() {
+        // 回归表：一格一行，大多是数和星号
+        let mut table = String::new();
+        for row in 0..30 {
+            table.push_str(&format!("Income {row}\n0.{row:02}\n**\n(0.1)\n1\n"));
+        }
+        assert!(!fragmented(&table));
+    }
 
     #[test]
     fn glyph_ink_counts_small_blobs_outside_the_text_layer_only() {

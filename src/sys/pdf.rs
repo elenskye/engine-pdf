@@ -180,7 +180,22 @@ impl Pdf {
         if ocr {
             return Ok((label, text, true));
         }
-        Ok((label, self.repaired(page, text), false))
+        Ok((label, self.readable(page, text), false))
+    }
+
+    /// 读取用的字：PDFKit 的字补过连字；PDFKit 把行切碎了（`read::fragmented`）就换 PDFium 同一页的字，
+    /// 前提是开了 `pdfium`、PDFium 的没碎、字数差不多。换不了就交回原样，由分类转本机识别。
+    pub(super) fn readable(&self, page: u32, raw: String) -> String {
+        if !crate::read::fragmented(&raw) {
+            return self.repaired(page, raw);
+        }
+        let characters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).count();
+        self.reference(page)
+            .map(|whole| whole.replace("\r\n", "\n").replace('\r', "\n"))
+            .filter(|whole| {
+                !crate::read::fragmented(whole) && characters(whole) * 10 >= characters(&raw) * 9
+            })
+            .unwrap_or(raw)
     }
 
     /// PDFKit 取丢的连字按 PDFium 同一页的字补回来；没开 `pdfium` 原样交回（`decisions/0022`）。
@@ -204,13 +219,14 @@ impl Pdf {
         Some(reference)
     }
 
-    /// PDFium 同一页的字：补连字的参照，也是 PDFKit 读不出时的后备。没开 `pdfium` 为 `None`。
+    /// PDFium 同一页的字：补连字的参照，也是 PDFKit 读不出或切碎时的后备。没开 `pdfium` 为 `None`。
+    /// PDFium 把行尾断词的连字符交成 U+0002，换回 `-`（和 PDFKit 一样）。
     pub(super) fn reference(&self, page: u32) -> Option<String> {
         #[cfg(feature = "pdfium")]
         {
             let pdf = self.pdfium()?;
             let page = pdf.pages().get(i32::try_from(page - 1).ok()?).ok()?;
-            Some(page.text().ok()?.all())
+            Some(page.text().ok()?.all().replace('\u{2}', "-"))
         }
         #[cfg(not(feature = "pdfium"))]
         {

@@ -28,7 +28,7 @@ App 在自己的界面里把 `pdf_find` 的框画到页图上：`Document::page_
 | `prices` | 改单价时填，Mathpix 是服务 `Mathpix`、单位 `page` |
 | `progress` | 本机长任务按页报，Mathpix 按服务状态报 |
 
-结果：`Output.text` 是给模型的 Markdown，`data` 是结构化结果，`attachments` 是页图、新 PDF、识别件（存到哪由 App 定），`next` 原样作为下一次参数。`pdf_read`、`pdf_ocr`、`pdf_find` 的结果里可能有一句提示（文字层可能不是正文、本机识别可能不准，data 里是 `note` / `notes`，判断见 design §2.4），原样交给模型就行。失败看 `ToolError` 的 `kind`、`message`、`hint`、`retry`，花了钱的失败带 `usage`。
+结果：`Output.text` 是给模型的 Markdown，`data` 是结构化结果，`attachments` 是页图、新 PDF、识别件（存到哪由 App 定），`next` 原样作为下一次参数。`pdf_read`、`pdf_ocr`、`pdf_find` 的结果里可能有一句提示（文字层可能不是正文、文字层被切碎了、本机识别可能不准，data 里是 `note` / `notes`，判断见 design §2.4），原样交给模型就行。失败看 `ToolError` 的 `kind`、`message`、`hint`、`retry`，花了钱的失败带 `usage`。
 
 ## 密码和密钥
 

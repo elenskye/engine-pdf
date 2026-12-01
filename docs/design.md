@@ -86,10 +86,10 @@ pub struct Page {
 pub enum Content {
     Text(String),                 // 文字层能代表这一页（PDFKit 原样，不整理）；也包括除了几个字别无他物的页（只有页码、一句话）
     SearchableText(String),       // 引擎先前写入的本机 OCR，使用识别时的阅读顺序
-    Ocr(OcrText),                 // 本机 Vision 识别的字 + why（NoTextLayer / Garbled）+ 平均置信度 + 每行文字和框
+    Ocr(OcrText),                 // 本机 Vision 识别的字 + why（NoTextLayer / Garbled / Fragmented）+ 平均置信度 + 每行文字和框
     Blank,                        // 空白页：没有文字层，页面几乎全白（不跑 OCR）
-    NoText { reason, partial },   // 有画面但没取到能代表它的字：OcrOff / Garbled / NothingRecognized；
-                                  // partial 是文字层里那几个字（标题、图注），不丢；乱码时为空
+    NoText { reason, partial },   // 有画面但没取到能代表它的字：OcrOff / Garbled / Fragmented / NothingRecognized；
+                                  // partial 是文字层里那几个字（标题、图注）或原样的碎行，不丢；乱码时为空
     Failed(Error),                // 这一页读失败；其他页照常
 }
 ```
@@ -129,6 +129,7 @@ PDFKit、Vision、AppKit 经 objc2 在进程里直调（`decisions/0003`）：�
 | 拆页 | 新建 `PDFDocument`，`insertPage(page.copy)`，交回 `dataRepresentation` 的字节，不落临时文件 |
 | 哪些页有图 | CGPDF 数图片 XObject，忽略任一边不足 32 像素的 |
 | 乱码 | 替换符、私用区、控制字符超过 20% |
+| 碎行 | 一行被切成一两个字一行（§2.4）；开了 `pdfium` 换成 PDFium 同一页的字 |
 
 写入不用 PDFKit 整份重写，由 lopdf 在原文件的对象上写（§4.3、`decisions/0017`）；PDFKit 只画新标注的外观。
 
@@ -144,18 +145,21 @@ PDFKit、Vision、AppKit 经 objc2 在进程里直调（`decisions/0003`）：�
 ### 2.4 一页怎么分类
 
 ```text
-取文字层 ─ 正常字符 ≥ text_min_chars 且不是乱码 ─────────────→ Text
+取文字层（碎行且开了 pdfium：换成 PDFium 的整行）
+   ─ 正常字符 ≥ text_min_chars、不是乱码、不是碎行 ──────────→ Text
    │否
    ├─ 画 64px 灰度小图，深色像素 < 0.2% ─ 有正常的字 ───────→ Text（只有页码、一句话的页）
    │                                └ 没有 ──────────→ Blank
-   ├─ ocr = Off ──────────────────→ NoText { OcrOff 或 Garbled, partial }
+   ├─ ocr = Off ──────────────────→ NoText { OcrOff、Garbled 或 Fragmented, partial }
    │
-   └─ Vision 识别 ─ 认出字 ─→ Ocr(why = NoTextLayer 或 Garbled)
+   └─ Vision 识别 ─ 认出字 ─→ Ocr(why = NoTextLayer、Garbled 或 Fragmented)
                            └ 没认出 ─→ NoText { NothingRecognized, partial }
 任何一步出错 ──────────────────────→ Failed(Error)，接着读下一页
 ```
 
 三个阈值（20 字、0.2%、20%）在生成的边界页上校准过：0.195% 判空白、0.22% 不判；20% 可疑字符仍算文字、21% 算乱码；19 字不够、20 字够。
+
+**碎行**（`read::fragmented`，v1.0.2）：Notion、Chrome 打印成的 PDF 用 Type3 字体逐字排，PDFKit 把一行切成一两个字一行，词也从中间断开（「t / he Trump administrat / ion」）；字都在、不成句。只看文字：有字的行至少 20 行，碎片行（只有一两个字、全是字母或汉字；表格里的数、符号不算）占 30% 以上，且平均每行不到 10 个字。Notion 的新闻页碎片 36%–44%、每行 6–7 字；真实论文 888 页碎片最高 20%（那页每行 31 字），每行不到 12 字的页碎片最高 15%。PDFium 的取字按位置连行，同一页是整的：开了 `pdfium` 时取字就换成它（没碎、字数不少于 PDFKit 的 90%），后面照常分类；换不了的当扫描页，转本机识别或标 `Fragmented`。只看文字、不画图，取字时每页多数一遍行。竖排的中文没验过。
 
 **给模型的两种提示**（站主 2026-11-30 定门槛）：只在工具结果里加一句、data 里标一下，不改分类，不自动识别、不自动花钱。
 
@@ -441,7 +445,7 @@ doc.objects(8)?;   // Vec<PageObject>，需启用 "pdfium"
 
 - **代码**：`src/tools/mod.rs` 注册清单和处理器、取文件和密码；`read.rs`（读、结构、对象）、`find.rs`、`write.rs`（交回新 PDF）、`meter.rs`（Mathpix 报价和执行）各管一类。处理器只做参数到 Rust 接口的转换和 Markdown 排版，业务逻辑都在原有模块里。
 - **结果**：模型读 `text`（Markdown），App 读 `data`，页图和新文件放 `attachments`。有 `next` 时原样作为同一工具的下一次参数（连续读每批 5 页，列表类按 `offset` / `limit`）。位置一律物理页码，页标签另给。越界页直接报 `bad_args`。
-- **提示**：`pdf_read`、`pdf_ocr` 在那一页后面加一句（data 标 `note`：`hidden_text` 或 `uncertain_ocr`），`pdf_find` 在末尾列出页码（data 附 `notes`），判断见 §2.4。工具说明不提这两种提示，结果自己说清换哪个工具。
+- **提示**：`pdf_read`、`pdf_ocr` 在那一页后面加一句（data 标 `note`：`hidden_text`、`fragmented` 或 `uncertain_ocr`），`pdf_find` 在末尾列出页码（data 附 `notes`），判断见 §2.4。工具说明不提这些提示，结果自己说清换哪个工具。
 - **文件和密码**：参数只收宿主授权的文件标识；打开密码、新密码、Mathpix 密钥都从调用上下文按键名取。工具层的类型（`ToolError`、`Quote`、`Usage`、`Ctx`、`Files`、`Keys`、`Approve`、`Prices`、`Overrides`）都在 `engine_pdf::tools` 下，来自 engine-core；`Error`、`mathpix::Failure` 能转成 `ToolError`（种类、中文说明、下一步、能否重试，不带路径和服务原文）。
 - **改动单**：`pdf_edit` 的 `plan` 和 Web、Rust 的 `Plan` 同一份 JSON，清单写全了每种标注、删除、填表、对象、目录、元数据要哪些字段。Schema 子集没有 `oneOf`，按种类要的字段写在说明里，类型错由 Rust 反序列化报 `bad_args`。永久涂黑单列 `pdf_redact`（每次确认），`pdf_edit` 见到 `plan.redact` 就拒绝。
 - **Mathpix**：`pdf_mathpix_quote` 免费、只在本机报价，结果带 `ask`、`why`；`pdf_mathpix` 照花钱的规矩确认（§3.1），报价和执行用同一处单价（`Prices` 里 `Mathpix` / `page`，默认 $0.005），两处都拒绝非正单价。上传没成功按 §3.6 记 $0，重试照样走一遍规矩。
@@ -450,9 +454,9 @@ doc.objects(8)?;   // Vec<PageObject>，需启用 "pdfium"
 
 - **怎么找**：`find::find(doc, pages, query, options, cancel, progress)` 逐物理页交给 engine-core 的 `Finder`，归一化、整句 / 按词都在 engine-core（`decisions/0020`、`0021`）。`find::find_noted` 另交回 `Notes`（§2.4 的两种提示页）。每页取哪份文字：
   1. 有引擎写的可搜索层（`EnginePDFOCRText`）→ 用存下的识别原文，来源 `ocr`；框依次从文字层选区、PDFium、现做的 Vision 里核实。
-  2. 文字层够代表整页（和 `read` 同一门槛：≥ 20 个字、不是乱码）→ 用文字层（开了 `pdfium` 时补过连字），来源 `text`；字少于 500 时看一眼是不是盖在扫描页上的几行（`notes.hidden_text`）。
-  3. 开了 `pdfium` 且 PDFium 取得到整页文字（PDFKit 读不出的早期 OCR 层）→ 用它。
-  4. 其余：页面不是近乎全白且 `ocr` 开着 → 现做 Vision，来源 `ocr`（识别不准的页进 `notes.uncertain_ocr`）；没识别出字再找文字层里那几个字。所选页大多有完整文字层时，只识别完全没字的页（字少的多半是插图、封面）。
+  2. 文字层够代表整页（和 `read` 同一门槛：≥ 20 个字、不是乱码、不是碎行）→ 用文字层（开了 `pdfium` 时补过连字），来源 `text`；字少于 500 时看一眼是不是盖在扫描页上的几行（`notes.hidden_text`）。
+  3. 开了 `pdfium` 且 PDFium 取得到整页文字、没碎（PDFKit 读不出的早期 OCR 层、PDFKit 切碎的 Notion 页）→ 用它和它的字形框，来源 `text`。
+  4. 其余：页面不是近乎全白且 `ocr` 开着 → 现做 Vision，来源 `ocr`（识别不准的页进 `notes.uncertain_ocr`）；没识别出字再找文字层里那几个字（碎行也照原样找）。所选页大多有完整文字层时，只识别完全没字的页和碎行的页（字少的多半是插图、封面）。
 - **补连字**（开了 `pdfium`，`decisions/0022`）：PDFKit 原文照旧，按 PDFium 同一页的词表把取丢连字的词换回来（`src/ligatures.rs`），记下替换前后的位置，选区和框仍按 PDFKit 原文取。每份文件看第一张有连字的页定要不要补，没丢就不再取参照。`read` 也用。
 - **框**：PDFKit 按原文的 UTF-16 区间取选区、核对选区文字，再按行给框（`decisions/0021`）。命中有中文、框高超过字宽的 1.6 倍时，开了 `pdfium` 就按 PDFium 量的整行上下沿收紧。Vision 给词或字的框，给不出时用行框；核实不了的命中保留页码、`rects` 为空。坐标约定见 `CLAUDE.md`「六」。
 - **缓存**：按文件内容记住每页文字、PDFium 字框、是否扫描页、是否盖了字、Vision 结果，约 64 MiB（`src/sys/cache.rs`），只在进程里；同一份文件再查不重取字、不重识别。
@@ -507,6 +511,12 @@ doc.objects(8)?;   // Vec<PageObject>，需启用 "pdfium"
 
 - 7 份真实扫描页各盖两行 JSTOR 声明（约 100 字）：都当 `Text`、只交回声明；文字层框外像字的小块占整页 5.0%–10.7%。
 - 真实论文和样本 881 页（28 份 Zotero 副本、`local/pdf` 9 份、样本）：文字层少于 500 字的 52 页里最高 3.25%（Pargent 第 31 页，一张满是字的清单图，提示对它也成立），其余不到 1.3%；照片、广告页（《经济学人》）的深色大多是大块，不算。门槛 2.5% 下只报那张清单图。
+
+**碎行**（v1.0.2，`local/checks/fragmented/`）
+
+- 两份 Notion 导出的新闻（Pith 1.3.0 验收时导入的副本，7 页）：PDFKit 每页 60–419 行、碎片 36%–44%，7 页都判碎行。开 `pdfium` 换成 PDFium 的字，每页 6–38 行、没有碎片，和 PDFKit 的字一个不差（只差换行）；查「the Trump administration’s deployment of troops」落在第 1 页那两行上。不开 `pdfium` 时 7 页都是 `NoText(Fragmented)`，本机识别后和 PDFium 的整行字按词比相似 89%–96%，差的是弯引号认成直引号、破折号认成连字符和页眉（日期、图标）；查「Posse Comitatus Act」三页都找到（来源 `ocr`）。
+- 不误报：真实论文、杂志、商业报告 38 份 903 页（28 份 Zotero 副本、`local/pdf` 10 份）读出来的分类和文字和 v1.0.1 逐字相同。
+- 生成样本 `samples::fragmented()`：Helvetica 排的 24 行，字母 t、l 转 0.03 弧度，PDFKit 就切成 200 多行（「ru l / ed t / ha t」），PDFium 读成原样 24 行，本机识别整行认对 20 行以上（测试的门槛）。真的 Notion 文件是 Type3 字体在 PDFKit 里断行，手写的 Type3 字体没复现出来，所以样本用转角度这个办法造同样的症状。
 
 **Mathpix**
 

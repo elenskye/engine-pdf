@@ -152,11 +152,11 @@ pub(crate) fn scan_find(
                 }
             }
         } else if data.reference.as_deref().map(amount) == Some(Amount::Full) {
-            // PDFKit 读不出、PDFium 读得出的文字层（早期 OCR 软件的输出）。
+            // PDFKit 读不出或切碎了、PDFium 读得出整行的文字层（早期 OCR 软件的输出、Notion 导出的 PDF）。
             scan_layer(finder);
         } else {
-            // 文字层不够：页面不是近乎全白就识别整页；没识别出字再找文字层里那几个字。
-            let worth = !mostly_text || amount(text) == Amount::None;
+            // 文字层不够或切碎了：页面不是近乎全白就识别整页；没识别出字再找文字层里那几个字。
+            let worth = !mostly_text || matches!(amount(text), Amount::None | Amount::Fragmented);
             let recognized = match &options.ocr {
                 Some(ocr) if worth && looks_scanned(doc, file, index, &data.raw, cancel)? => {
                     Some(vision(ocr)?)
@@ -174,7 +174,9 @@ pub(crate) fn scan_find(
                         locate(vision.rects(range))
                     })
                 }
-                None if amount(text) == Amount::Few => scan_text(finder),
+                None if matches!(amount(text), Amount::Few | Amount::Fragmented) => {
+                    scan_text(finder)
+                }
                 None if data.reference.as_deref().map(amount) == Some(Amount::Few) => {
                     scan_layer(finder)
                 }
@@ -208,15 +210,16 @@ impl PageData {
             let label = pdf.has_labels().then(|| label(page)).flatten();
             Ok((label, text(page), embedded_ocr(page)))
         })?;
-        let reference = match (&stored, amount(&raw)) {
+        let kind = amount(&raw);
+        let reference = match (&stored, kind) {
             (Some(_), _) => None,
             (None, Amount::Full) => pdf.ligature_reference(index, &raw),
-            // 文字层不够时 PDFium 的字也是后备。
+            // 文字层不够或切碎了时 PDFium 的字也是后备。
             (None, _) => pdf.reference(index),
         };
         let repaired = reference
             .as_deref()
-            .filter(|_| latin(&raw))
+            .filter(|_| latin(&raw) && kind != Amount::Fragmented)
             .and_then(|reference| crate::ligatures::repair(&raw, reference));
         Ok(Self {
             label,
@@ -251,6 +254,8 @@ impl PageData {
 enum Amount {
     None,
     Few,
+    /// 字够，但被切成一两个字一行（`read::fragmented`），整句找不到。
+    Fragmented,
     Full,
 }
 
@@ -261,12 +266,14 @@ fn amount(text: &str) -> Amount {
         Amount::None
     } else if characters < defaults.text_min_chars {
         Amount::Few
+    } else if crate::read::fragmented(text) {
+        Amount::Fragmented
     } else {
         Amount::Full
     }
 }
 
-/// 按 read 的分类：文字层不够、页面又不是近乎全白（扫描页、整页图），就该识别。
+/// 按 read 的分类：文字层不够或切碎了、页面又不是近乎全白（扫描页、整页图），就该识别。
 fn looks_scanned(
     doc: &Document,
     file: cache::Fingerprint,

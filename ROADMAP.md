@@ -1,6 +1,6 @@
 # ROADMAP
 
-最新 tag 为 **v1.0.1**（2026-11-30）。v1.0.0 是完全体：引擎做完，Peck、Pith、Pomelo 都照工具包接上、删掉了各自的 PDF 实现、通过验收。开发状态到此结束，不冻结接口，之后在三个 App 使用中维护（总仓库 `decisions/0015`）。分工见 `CLAUDE.md`「二」。
+最新 tag 为 **v1.0.2**（2026-12-01）。v1.0.0 是完全体：引擎做完，Peck、Pith、Pomelo 都照工具包接上、删掉了各自的 PDF 实现、通过验收。开发状态到此结束，不冻结接口，之后在三个 App 使用中维护（总仓库 `decisions/0015`）。分工见 `CLAUDE.md`「二」。
 
 ## 版本表
 
@@ -19,14 +19,15 @@
 | v0.9.0、v0.10.0 | 接 Pith（Pith 1.2.0）：Web 的标注交给 App 存、跳页亮框、拉大小、跨页、在页上写字、回到读到的地方 | 完成 |
 | v1.0.0 | 完全体：转格式失败重试一次，钉 engine-core `v0.5.0`；三个 App 钉 `v1.0.0`、正式版验收 | 完成 |
 | v1.0.1 | 工具结果提示换用 `pdf_ocr` / `pdf_mathpix`（盖了字的扫描页、本机识别不准）；文档精简、代码清理 | 完成（tag `v1.0.1`） |
+| v1.0.2 | 碎行的文字层（Notion 导出的 PDF）：开了 `pdfium` 换 PDFium 的整行，否则当扫描页识别或标 `Fragmented` | 完成（tag `v1.0.2`） |
 
 ## 三个 App
 
 | App | 钉的 tag | 接了什么 | `pdfium` | 接入计划 |
 | --- | --- | --- | --- | --- |
-| Peck | `v1.0.1`（Peck 1.4.1） | 8 个只读工具 + `pdf_mathpix_quote`、`pdf_mathpix` | 不开 | Peck 的 `docs/roadmap.md`（1.4.0） |
-| Pomelo | `v1.0.1`（Pomelo 1.2.2） | 柚子 7 个工具；知识库、Pub2MD、见字如面用 Rust 接口 | 开 | Pomelo 的 `docs/roadmap.md`（1.2.0） |
-| Pith | `v1.0.0`（Pith 1.2.1） | 8 个工具；后台取字、阅读器用 `web/` 套件 | 开 | Pith 的 `docs/decisions/0042` |
+| Peck | `v1.0.2`（Peck 1.4.2） | 8 个只读工具 + `pdf_mathpix_quote`、`pdf_mathpix` | 不开 | Peck 的 `docs/roadmap.md`（1.4.0） |
+| Pomelo | `v1.0.2`（Pomelo 1.2.3） | 柚子 7 个工具；知识库、Pub2MD、见字如面用 Rust 接口 | 开 | Pomelo 的 `docs/roadmap.md`（1.2.0） |
+| Pith | `v1.0.2`（Pith 1.3.1） | 8 个工具；后台取字、阅读器用 `web/` 套件 | 开 | Pith 的 `docs/decisions/0042` |
 
 各家接哪些工具、怎么覆盖见 `docs/toolkit.md`「三个 App 接哪些」。
 
@@ -44,7 +45,8 @@
 - **少数页涂黑不交文件**：保存前核对没过就报 `RedactionFailed`、宁可不交（`decisions/0018`）；真实论文 47 份里有 1 份（知网论文第 2 页）。App 照错误提示让用户换个范围或整页处理。
 - **转格式只重试「转不出来」**：`mathpix::convert` 只在 Mathpix 报某种格式转不出来时隔一会儿再要一次；网络、服务出错不重试，直接交回错误（转格式不扣费，App 让用户再点一次就行）。
 - **不自动花钱**：本机识别读不出或读不准时，引擎不会自己转 Mathpix；要不要用由 App 或模型照花钱的规矩决定（`decisions/0023`）。
-- **不开 `pdfium` 时**，PDFKit 取丢的连字和偏高的中文行框照旧（Peck 不开）。
+- **不开 `pdfium` 时**，PDFKit 取丢的连字和偏高的中文行框照旧，碎行的页（Notion 导出的 PDF）要本机识别才读得成句（Peck 不开）。
+- **碎行只看文字**：竖排的中文没验过（PDFKit 若一字一行，会被当成碎行去换 PDFium 的字或识别）。
 
 ## 用户验收清单
 

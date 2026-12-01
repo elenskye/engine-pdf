@@ -2,6 +2,15 @@
 
 记录各版本的公共接口变化和 App 升级事项。
 
+## v1.0.2
+
+- **碎行的文字层**（Pith 1.3.0 验收发现，design §2.4）：Notion、Chrome 打印成的 PDF（Type3 字体）在 PDFKit 里被切成一两个字一行（「t / he Trump administrat / ion」），以前照 `Text` 交回，App 切块、查找、引用都坏。判断（`read::fragmented`，只看文字）：有字的行至少 20 行，一两个字母或汉字的碎片行占 30% 以上，且平均每行不到 10 个字。真实论文、杂志 38 份 903 页一页都不报，两份 Notion 导出的新闻 7 页全报。
+  - **开了 `pdfium`**：换成 PDFium 同一页的字（整行、不用识别），照旧是 `Text`；`find` 按 PDFium 的字和字形框找，来源 `text`。PDFium 也碎、或字数差得多（不到 90%）时照下一条。
+  - **没开 `pdfium` 或换不了**：当扫描页那样处理：`ocr = Off` 交 `NoText { reason: Fragmented, partial }`（`partial` 是原样的碎行），开了识别交 `Ocr`（`why = OcrReason::Fragmented`）；`find` 开着 `ocr` 就识别整页，来源 `ocr`；`searchable` 给这页加识别层。`pdf_read` 提示用 `pdf_ocr`（data 标 `note: "fragmented"`）。
+- **Rust 新加**：`engine_pdf::fragmented(text)`（App 认出以前存下的碎文字用，Pith 1.3.1 拿它挑旧版读碎的 PDF 重读）；`NoTextReason::Fragmented`、`OcrReason::Fragmented`（两个枚举都没标 `non_exhaustive`，穷举匹配的要补一支；三家 App 都没有）；`samples::fragmented()`、`samples::FRAGMENTED_TEXT`（`samples` feature：一页 PDFKit 会切碎、PDFium 读得整的样本，App 测自己的接法用）。
+- 工具：`pdf_read` 的 `note` 多了 `fragmented`，`ocr` 参数的说明加上「切碎」。别的接口和默认行为不变；不碎的页逐字和 v1.0.1 一样。
+- **App 升级要改的**：改钉 `v1.0.2`。按「`NoText` 就识别」接的（Pith 的后台取字、导入）不用改；把有 `partial` 的 `NoText` 当插图页跳过的（Pomelo 的扫描件队列，`mostly_text` 时）让 `Fragmented` 也去识别。
+
 ## v1.0.1
 
 - **工具结果提示换用 `pdf_ocr` / `pdf_mathpix`**（站主 2026-11-30 定门槛，design §2.4）：只在结果里加一句、data 里标一下，不改分类、不自动识别、不自动花钱。

@@ -1,34 +1,38 @@
 # HANDOFF
 
-更新于 2026-11-30。**v1.0.1**（tag `v1.0.1`，已推）：v1.0.0 完全体之后的第一个维护版。站主的需求原件在站主桌面（`【engine-pdf v1.0.1：工具结果里提示模型换用 pdf_ocr / pdf_mathpix】`），本机 Claude 在 Peck 的会话里直接改（总仓库 `decisions/0009`）。Peck 1.4.1、Pomelo 1.2.2 已改钉、装了正式版（同一个会话，站主让这边直接改 Pomelo）。
+更新于 2026-12-01。**v1.0.2**（tag `v1.0.2`，**没推**）：碎行的文字层。Pith 1.3.0 真实验收（Pith `docs/decisions/0046`「看到的、没改的」）发现 Notion 导出的 PDF 文字层碎成一两个字一行，站主的需求原件在站主桌面（`Engine PDF Improve.md`）。本机 Claude 在 Pith 的会话里改（总仓库 `decisions/0009`、`0017`），同一轮改钉了 Pith 1.3.1、Pomelo 1.2.3、Peck 1.4.2。
 
-> 准则（2026-12-01，总仓库 `docs/decisions/0017`，见 `CLAUDE.md`「二」「三」）：引擎的会话能直接改用到它的 App（Pith、Pomelo、Peck；直接、间接用到和正在接的都算），动之前必读 App 的 `CLAUDE.md`、照它的规矩做；App 没在做新版时改钉、改接口算补丁号，照 App 的规矩装正式版。改已有接口不用再先问，同一轮把用到它的引擎和 App 都改好（在 App 的会话里改照旧先问）。所有引用统一钉最新 tag，用法的差别写进文档。v1.0.0 只是完全体的标志，不冻结。
+> 准则（2026-12-01，总仓库 `docs/decisions/0017`，见 `CLAUDE.md`「二」「三」）：引擎的会话能直接改用到它的 App（Pith、Pomelo、Peck；直接、间接用到和正在接的都算），动之前必读 App 的 `CLAUDE.md`、照它的规矩做；App 没在做新版时改钉、改接口算补丁号，照 App 的规矩装正式版。所有引用统一钉最新 tag，用法的差别写进文档。
 
 ## 这一版
 
-接口变化见 `CHANGELOG.md`「v1.0.1」，判断见 `docs/design.md` §2.4。
+接口变化见 `CHANGELOG.md`「v1.0.2」，判断和实测见 `docs/design.md` §2.4、§6.2、§8「碎行」。
 
-- **工具结果提示换用 `pdf_ocr` / `pdf_mathpix`**：文字层少于 500 字、页图上文字层框外像字的小块占整页 2.5% 以上的页（盖了声明的扫描页），`pdf_read` 提示、`pdf_find` 列出；本机识别最低一档置信度的行占 15% 以上的页，`pdf_read`、`pdf_ocr`、`pdf_find` 提示。只加一句话和 data 里的 `note` / `notes`，不改分类、不自动识别、不自动花钱。门槛站主 11-30 在提问里定。工具说明没改（结果自己说清换哪个工具）。
-- **文档精简**：`docs/design.md` 去掉三家的旧实现和迁移计划、Peck 的旧调用示例、各版的过程，按能力重排（669 → 526 行），补上两种提示；`ROADMAP.md` 去掉各版的 Phase 表和审核经过，只留版本表、三家接入、维护规矩、已知局限、验收清单；`toolkit.md`、`README.md` 跟着改，引用的节号全部对上。
-- **代码清理**（行为不变，一个只读子代理列清单、本机 Claude 逐条核对后改）：页码越界检查（9 处）、页码列表、矩形检查、CoreGraphics 框的换算各只留一份（`pages::check`、`pages::list`、`sys/geometry.rs`）；转格式重试的等待改用 Mathpix 轮询的 `pause`；非 macOS 的占位统一成 `match … {}`（编译期就证明走不到）；`pdf_read` 的逐页排版抽成函数；Web 的坐标换算、盖在页上的层合成一份（`web/src/geometry.ts`）；注释里过时的版本号去掉；`make_scan` 不再截断带点的文件名。没动的：链接和目录取目标的两份读法（在 unsafe 里，差一处走不到的边界）、`scan_find` 的长分支（要带五六个闭包搬）、样本生成器里手写的位图、公开但仓库里没人用的接口（`Render::gray`、`Submitted::pdf_id` 等，App 可能在用）。
+- **怎么认**（`read::fragmented`，只看文字）：有字的行至少 20 行，一两个字母或汉字的碎片行占 30% 以上，且平均每行不到 10 个字。
+- **开了 `pdfium`**：取字时换成 PDFium 同一页的字（它按位置连行，同一页是整的；没碎、字数不少于 PDFKit 的 90% 才换），照旧是 `Text`；`find` 用 PDFium 的字和字形框。Pith、Pomelo 开着，所以 Notion 页在这两家直接是整行文字、不用识别。
+- **没开 `pdfium` 或换不了**：当扫描页：`NoText { Fragmented, partial }` / `Ocr(why = Fragmented)`；`find` 开着 `ocr` 就识别整页；`pdf_read` 提示用 `pdf_ocr`（`note: "fragmented"`）。Peck 不开 `pdfium`，走这条。
+- PDFium 把行尾断词的连字符交成 U+0002：`Pdf::reference` 和查找的 `Layer` 都换回 `-`（`sys/check.rs` 早就这样换）。
+- **样本**：`samples::fragmented()`（`FRAGMENTED_TEXT` 24 行）：Helvetica 的字母 t、l 转 0.03 弧度，PDFKit 就切成「ru l / ed t / ha t」，PDFium 读得整、识别认得出。真的 Notion 文件是 Chrome 的 Type3 字体在 PDFKit 里断行，手写的 Type3 字体（翻转的字形矩阵、`d1` 框、空格换字体、标记内容、缩放）都没复现出来，所以用转角度造同样的症状。
 
 ## 验证
 
-- `./scripts/check.sh`：通过（三种配置的测试和 Clippy、Web 10 项）。新测试：仿 JSTOR 的扫描页（一张满是「字」的图上盖一行声明）`pdf_read` 标 `hidden_text`、只有声明的页不标、`pdf_find` 附 `notes.hidden_text`、样本文字页不提示；`glyph_ink` 只数文字层外的小块；`uncertain` 的 15% 门槛和 0.5 一档不算低。
-- **盖字的扫描页**（命令行，release）：`local/scans` 的 7 份真实扫描页各盖两行 JSTOR 声明（`local/runs/v1.0.1/overlay/`），7 份都提示；真实论文和样本 881 页（28 份 Zotero 副本、`local/pdf` 9 份、样本）只提示 Pargent 第 31 页（满是字的清单图，提示对它也成立）。84 页杂志全文查找 3.8 秒，和以前一样。
-- **识别不准**：20 页真实论文按 2400、900、600 像素做成扫描件（`local/runs/v1.0.1/conf/`），`pdf_ocr` 的提示落在 600 像素的中文页和 900 像素里漏字 15%、53% 的两页上，2400 像素的清晰扫描一页不报。
+- `./scripts/check.sh`：通过（三种配置的测试和 Clippy、Web 10 项）。新测试：`read::fragmented` 的单元测试（Notion 样的碎法、两个字一段、19 / 20 行的边界、中文、回归表不算）；样本在 PDFKit 里确实碎了；不开 `pdfium` 时 `NoText(Fragmented)`、带识别整行认对 20 / 24 以上、`pdf_read` 标 `fragmented`；开了时读出原样 24 行；查找跨碎行的整句（开 `pdfium` 来源 `text`、不开来源 `ocr`），框落在第一行。
+- **真实文件**（`local/checks/fragmented/run.sh`，两份 Notion 新闻 7 页放在 `local/pdf/notion/`）：开 `pdfium` 7 页都换成整行、和 PDFKit 的字一个不差；不开时 7 页 `NoText(Fragmented)`，识别后和整行字按词比 89%–96%（差在弯引号、破折号、页眉）；命令行 `pdf_find` 两条路都找得到。
+- **不误报**：38 份真实论文、杂志、商业报告 903 页（Zotero 副本 28、`local/pdf` 10）开 `pdfium` 读一遍，分类和文字和 v1.0.1 逐字相同（换 U+0002 之后重跑过）。
 - 没真跑 Mathpix（这版不花钱）。
 
-`local/runs/v1.0.1/` 里的仿扫描件和核对数据随发版清理（`clean.sh --release`）进了废纸篓，结论都在上面和 design §8。
+## 等站主
+
+1. **push**：engine-pdf `main` 和 tag `v1.0.2` 先推；再推 Pith、Pomelo、Peck。
+2. 推了以后（三家的 `HANDOFF.md` 都记着「等推」）：三家把 `Cargo.toml` 的 engine-pdf 改钉 `v1.0.2`、拿掉 `[patch]`，再照各自的规矩装正式版。站主说一声，本机 Claude 来做。
 
 ## 已知问题
 
-没有新的。已知局限见 `ROADMAP.md`「已知局限」。
+没有新的。已知局限见 `ROADMAP.md`「已知局限」（新加两条：不开 `pdfium` 时碎行要识别；竖排中文没验过）。
 
 ## 下一步
 
-- Pith 还钉 `v1.0.0`：升的时候只改 tag，不用改代码（`CHANGELOG.md`「v1.0.1」「App 升级要改的」）。Peck 1.4.1、Pomelo 1.2.2 改钉后全量测试都过（Peck 391 个、Pomelo 710 个），Pomelo 做了升级测试。
-- 之后只在使用中维护：修 Bug 升补丁号，App 要新东西时照 `CLAUDE.md`「三」，改已有接口先问站主。
+之后只在使用中维护：修 Bug 升补丁号，App 要新东西时照 `CLAUDE.md`「三」。
 
 ## Mathpix 真跑
 

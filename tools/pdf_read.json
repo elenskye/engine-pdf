@@ -12,7 +12,7 @@
       "max_images": {"type": "integer", "minimum": 0, "maximum": 20, "default": 20, "description": "这次最多附几张页图，按页的顺序先到先得；超出的页会注明，单独读那一页就能拿到图。"},
       "format": {"type": "string", "enum": ["jpeg", "png"], "default": "jpeg"},
       "max_side": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 1568, "description": "页图最长边像素数。"},
-      "ocr": {"type": "boolean", "default": false, "description": "文字层不足或乱码时补做本机 OCR。"},
+      "ocr": {"type": "boolean", "default": false, "description": "文字层不足、乱码或被切碎时补做本机 OCR。"},
       "languages": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "default": ["zh-Hans", "zh-Hant", "en-US"], "description": "按优先顺序列出 Vision 的 BCP 47 语言标记。"}
     },
     "required": ["file"]
@@ -34,7 +34,7 @@
             "text_attachment": {"type": "string"},
             "image_omitted": {"type": "boolean", "description": "这一页要附图，但这次的张数满了。"},
             "error": {"type": "object"},
-            "note": {"type": "string", "enum": ["hidden_text", "uncertain_ocr"], "description": "hidden_text：文字层可能不是正文，页图上还有大段字；uncertain_ocr：本机识别置信度偏低。"}
+            "note": {"type": "string", "enum": ["hidden_text", "fragmented", "uncertain_ocr"], "description": "hidden_text：文字层可能不是正文，页图上还有大段字；fragmented：文字层被切成一两个字一行，text 是原样的碎行；uncertain_ocr：本机识别置信度偏低。"}
           },
           "required": ["index", "source"]
         },

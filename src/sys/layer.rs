@@ -22,6 +22,8 @@ impl Layer {
             let Some(ch) = glyph.unicode_char().filter(|ch| *ch != '\0') else {
                 continue;
             };
+            // 行尾断词的连字符 PDFium 交成 U+0002，和 `Pdf::reference` 一样换回 `-`。
+            let ch = if ch == '\u{2}' { '-' } else { ch };
             let bounds = if ch.is_whitespace() {
                 None
             } else {

@@ -3,7 +3,7 @@
 use engine_pdf::{
     Cancel, Document, Error, OcrOptions,
     find::{Match, Options, Query, Source, find},
-    samples::{Sample, raw_pdf, raw_pdf_with_objects},
+    samples::{Sample, fragmented, raw_pdf, raw_pdf_with_objects},
     searchable,
 };
 
@@ -313,4 +313,39 @@ fn a_hit_box_lands_on_its_words_in_the_page_image() {
             "rotate {rotate}: inside {inside}, elsewhere {elsewhere}, {on:?}"
         );
     }
+}
+
+/// 碎行的页：开了 PDFium 按它的整行找（来源 `text`、框是字形框），不开就识别整页（来源 `ocr`）。
+#[test]
+fn finds_phrases_across_fragmented_lines() {
+    let document = Document::from_bytes(&fragmented()).unwrap();
+    let cancel = Cancel::new();
+    let found = find(
+        &document,
+        &[1],
+        &Query::new("the first lamps are lit along the quay"),
+        &engine_pdf::find::Options::default(),
+        &cancel,
+        &|_, _| {},
+    )
+    .unwrap();
+    assert_eq!(found.total, 1, "{found:?}");
+    let hit = &found.hits[0];
+    assert_eq!(hit.how, Match::Phrase);
+    let expected = if cfg!(feature = "pdfium") {
+        Source::Text
+    } else {
+        Source::Ocr
+    };
+    assert_eq!(hit.source, expected);
+    // 第一行：y = 740，框落在那一行上
+    assert!(!hit.location.rects.is_empty());
+    assert!(
+        hit.location
+            .rects
+            .iter()
+            .all(|rect| rect.y > 730.0 && rect.y < 760.0 && rect.x > 100.0),
+        "{:?}",
+        hit.location.rects
+    );
 }

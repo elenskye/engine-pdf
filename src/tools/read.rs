@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 use crate::edit::ObjectKind;
 use crate::edit::{AnnotationKind, OutlineItem, Target};
 use crate::{
-    Content, Document, Error, Flow, Image, ImageFormat, Ocr, Page, ReadOptions, Render, mathpix,
+    Content, Document, Error, Flow, Image, ImageFormat, NoTextReason, Ocr, Page, ReadOptions,
+    Render, mathpix,
 };
 
 use super::{
@@ -56,6 +57,8 @@ pub(super) fn info(
 
 /// 文字层只有几行、页图上还有大段字（`read::hidden_text`）时加在那一页后面。
 const HIDDEN_TEXT: &str = "提示：这页的文字层只有这几行，页图上还有大段字不在文字层里（像是扫描页）。要读正文，用 pdf_ocr 识别这一页，或用 pdf_mathpix。";
+/// 文字层被切成一两个字一行、PDFium 也没取到整行（`read::fragmented`）时加在那一页后面。
+const FRAGMENTED: &str = "提示：这页的文字层被切成一两个字一行（Notion、网页打印成的 PDF 常见），字都在但不成句。要读正文，用 pdf_ocr 识别这一页，或带 ocr: true 再读。";
 /// 本机识别不太准（`OcrText::uncertain`）时加在那一页后面。
 const UNCERTAIN_OCR: &str =
     "提示：这页本机识别的置信度偏低，可能有错字、漏字；要准的话用 pdf_mathpix（要花钱）。";
@@ -184,8 +187,14 @@ fn read_page(doc: &Document, read: Page, nth: usize, images: bool, out: &mut Out
             out.text.push_str("空白页。\n");
             ("blank", String::new())
         }
-        Content::NoText { partial, .. } => {
-            out.text.push_str("本页没有可用的完整文字。\n");
+        Content::NoText { reason, partial } => {
+            if reason == NoTextReason::Fragmented {
+                out.text
+                    .push_str("本页的文字层被切碎了，下面是原样的碎行。\n");
+                note = Some(("fragmented", FRAGMENTED));
+            } else {
+                out.text.push_str("本页没有可用的完整文字。\n");
+            }
             ("no_text", partial)
         }
         Content::Failed(error) => {

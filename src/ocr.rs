@@ -31,6 +31,8 @@ pub enum OcrReason {
     NoTextLayer,
     /// 文字层乱码。
     Garbled,
+    /// 文字层被切成一两个字一行（Notion、网页打印成的 PDF 常见），PDFium 也没取到整行。
+    Fragmented,
 }
 
 /// 一页的识别结果。

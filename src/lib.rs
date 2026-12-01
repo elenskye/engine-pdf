@@ -23,7 +23,8 @@ pub use engine_core::Cancel;
 pub use error::Error;
 pub use ocr::{OcrBounds, OcrLine, OcrOptions, OcrReason, OcrText, searchable};
 pub use read::{
-    Content, Flow, NoTextReason, Ocr, Page, ReadOptions, Render, Summary, read, read_each,
+    Content, Flow, NoTextReason, Ocr, Page, ReadOptions, Render, Summary, fragmented, read,
+    read_each,
 };
 
 /// 引擎版本（App 记日志、核对钉住的 tag 用）。
@@ -33,6 +34,6 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 mod tests {
     #[test]
     fn version_matches_manifest() {
-        assert_eq!(super::VERSION, "1.0.1");
+        assert_eq!(super::VERSION, "1.0.2");
     }
 }

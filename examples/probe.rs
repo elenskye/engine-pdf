@@ -5,8 +5,8 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use engine_pdf::{
-    Cancel, Content, Document, Error, Flow, NoTextReason, Ocr, ReadOptions, Render, mathpix, pages,
-    read_each,
+    Cancel, Content, Document, Error, Flow, NoTextReason, Ocr, OcrReason, ReadOptions, Render,
+    mathpix, pages, read_each,
 };
 
 const USAGE: &str = concat!(
@@ -127,7 +127,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 text.chars().filter(|c| !c.is_whitespace()).count(),
             ),
             Content::Ocr(ocr) => (
-                "Ocr",
+                match ocr.why {
+                    OcrReason::Fragmented => "Ocr(Fragmented)",
+                    OcrReason::Garbled => "Ocr(Garbled)",
+                    _ => "Ocr",
+                },
                 ocr.text.chars().filter(|c| !c.is_whitespace()).count(),
             ),
             Content::Blank => ("Blank", 0),
@@ -135,6 +139,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 match reason {
                     NoTextReason::OcrOff => "NoText(OcrOff)",
                     NoTextReason::Garbled => "NoText(Garbled)",
+                    NoTextReason::Fragmented => "NoText(Fragmented)",
                     NoTextReason::NothingRecognized => "NoText(NothingRecognized)",
                 },
                 partial.chars().filter(|c| !c.is_whitespace()).count(),

@@ -436,6 +436,40 @@ fn results_say_when_the_text_layer_is_only_a_stamp_on_a_scan() {
     assert!(found.data.get("notes").is_none());
 }
 
+/// 不开 PDFium 时碎行的页：交回原样的碎行，提示用 pdf_ocr；带 ocr 就识别出整句。
+#[cfg(not(feature = "pdfium"))]
+#[test]
+fn read_says_when_the_text_layer_is_fragmented() {
+    let cancel = Cancel::new();
+    let prices = Prices::default();
+    let host = Host {
+        files: [("notion".into(), engine_pdf::samples::fragmented())].into(),
+        secrets: BTreeMap::new(),
+        yes: true,
+    };
+    let ctx = host.ctx(&cancel, &prices);
+    let read = tools::call("pdf_read", &json!({"file":"notion","images":false}), &ctx).unwrap();
+    let page = &read.data["pages"][0];
+    assert_eq!(page["source"], "no_text");
+    assert_eq!(page["note"], "fragmented");
+    assert!(read.text.contains("用 pdf_ocr 识别这一页"));
+
+    let read = tools::call(
+        "pdf_read",
+        &json!({"file":"notion","images":false,"ocr":true}),
+        &ctx,
+    )
+    .unwrap();
+    let page = &read.data["pages"][0];
+    assert_eq!(page["source"], "ocr");
+    assert!(
+        page["text"]
+            .as_str()
+            .unwrap()
+            .contains("The harbor wakes before sunrise")
+    );
+}
+
 /// 测试不碰所有 App 共用的账本。
 fn quiet() -> Options {
     Options {

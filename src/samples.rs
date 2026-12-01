@@ -172,6 +172,90 @@ pub fn raw_pdf_with_objects(
     pdf.into_bytes()
 }
 
+/// [`fragmented`] 每行的原文：24 行英文段落，只有字母、数字、空格和 `, . -`。
+pub const FRAGMENTED_TEXT: [&str; 24] = [
+    "The harbor wakes before sunrise when the first lamps are lit along the quay.",
+    "Fishermen haul their nets onto the stones and count the catch in silence.",
+    "A clerk at the customs office writes each total into a leather ledger.",
+    "By seven the market stalls are full of salt, rope, bread, and bright tin.",
+    "Children carry baskets of shells to the steps of the old stone library.",
+    "The librarian sorts letters that arrived overnight on the northern ferry.",
+    "One letter describes a storm that kept the lighthouse dark for two nights.",
+    "Another asks whether the town still keeps the maps drawn by the first settlers.",
+    "The council meets at noon to discuss repairs to the eastern breakwater.",
+    "Engineers estimate that the work will take eleven weeks and forty crates.",
+    "Several members argue that the funds should go to the school instead.",
+    "After a long debate the council votes to split the money between both.",
+    "In the afternoon the fog returns and the harbor bell rings every minute.",
+    "Sailors wait in the tavern and trade stories about distant islands.",
+    "A visiting scholar takes notes on the dialect spoken by the older pilots.",
+    "She plans to publish a short study of local words for wind and tide.",
+    "At dusk the lamplighter walks the length of the quay with a tall pole.",
+    "The ferry leaves for the mainland carrying mail, wool, and three passengers.",
+    "Late at night the library lights stay on while the clerk finishes the ledger.",
+    "The totals match the morning count, and the clerk locks the heavy door.",
+    "Outside the wind turns west and the boats settle against the stone wall.",
+    "The lighthouse keeper climbs the tower and trims the wick before midnight.",
+    "Far out at sea a cargo ship slows down and signals for a pilot at dawn.",
+    "The town sleeps, and the tide rises quietly over the lowest steps.",
+];
+
+/// 手写一页文字层会被 PDFKit 切碎的 PDF（[`crate::read`] 里的碎行判断用它测）：字母 t、l 微微转一个角度
+/// （0.03 弧度，看不出来），PDFKit 就把一行切成一两个字一段（「ru l / ed t / ha t」），和 Notion、Chrome
+/// 打印成的 PDF 一样；PDFium 照样读成整行，本机识别也认得出。Helvetica 按它的字宽排，原文见 [`FRAGMENTED_TEXT`]。
+pub fn fragmented() -> Vec<u8> {
+    use std::fmt::Write;
+
+    const SIZE: f64 = 12.0;
+    const TILT: f64 = 0.03;
+    let mut stream = String::new();
+    for (row, line) in FRAGMENTED_TEXT.iter().enumerate() {
+        let y = 740.0 - row as f64 * 18.0;
+        let (mut x, mut start, mut run, mut tilted) = (40.0, 40.0, String::new(), false);
+        let mut flush = |run: &mut String, start: f64, tilted: bool| {
+            if run.is_empty() {
+                return;
+            }
+            let (sin, cos) = if tilted { TILT.sin_cos() } else { (0.0, 1.0) };
+            let _ = writeln!(
+                stream,
+                "BT /F1 {SIZE} Tf {cos:.5} {sin:.5} {:.5} {cos:.5} {start:.3} {y} Tm ({run}) Tj ET",
+                -sin
+            );
+            run.clear();
+        };
+        for ch in line.chars() {
+            let tilt = matches!(ch, 't' | 'l');
+            if tilt != tilted {
+                flush(&mut run, start, tilted);
+                (start, tilted) = (x, tilt);
+            }
+            run.push(ch);
+            x += f64::from(helvetica_width(ch)) * SIZE / 1000.0;
+        }
+        flush(&mut run, start, tilted);
+    }
+    raw_pdf("", &[("/MediaBox [0 0 612 792]", &stream)])
+}
+
+/// Helvetica 的字宽（千分之一字号，Adobe 的 AFM），[`FRAGMENTED_TEXT`] 用到的字。
+fn helvetica_width(ch: char) -> u32 {
+    match ch {
+        ' ' | ',' | '.' | 'f' | 't' | 'I' => 278,
+        'i' | 'j' | 'l' => 222,
+        'r' | '-' => 333,
+        'c' | 'k' | 's' | 'v' | 'x' | 'y' | 'z' | 'J' => 500,
+        'm' | 'M' => 833,
+        'w' => 722,
+        'W' => 944,
+        'A' | 'B' | 'E' | 'K' | 'P' | 'S' | 'V' | 'X' | 'Y' => 667,
+        'C' | 'D' | 'H' | 'N' | 'R' | 'U' => 722,
+        'F' | 'T' | 'Z' => 611,
+        'G' | 'O' | 'Q' => 778,
+        _ => 556,
+    }
+}
+
 pub(crate) enum Page {
     Text(&'static [&'static str]),
     Scan(&'static [&'static str]),
