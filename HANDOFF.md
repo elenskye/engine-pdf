@@ -1,6 +1,6 @@
 # HANDOFF
 
-更新于 2026-12-01。**v1.0.2**（tag `v1.0.2`，已推）：碎行的文字层。Pith 1.3.0 真实验收（Pith `docs/decisions/0046`「看到的、没改的」）发现 Notion 导出的 PDF 文字层碎成一两个字一行，站主的需求原件在站主桌面（`Engine PDF Improve.md`）。本机 Claude 在 Pith 的会话里改（总仓库 `decisions/0009`、`0017`），同一轮改钉了 Pith 1.3.1、Pomelo 1.2.3、Peck 1.4.2：先用 `[patch]` 指本机提交，站主推了 tag 以后三家换回钉 `v1.0.2`、检查都过、装了正式版（Pith 的 Web 套件也同步到 `v1.0.2`，`web/` 在两个 tag 之间没变）。
+更新于 2026-12-01。**v1.0.3**（tag `v1.0.3`，本机打的、等推）：只改钉 engine-core `v0.5.1`（find 查询那头带横线时找不到的 Bug，engine-word v0.4.0 收尾时发现，站主定当轮修、所有引擎和 App 改钉）；`./scripts/check.sh` 通过，接口和行为别的不变。下面是 v1.0.2 及以前的状态，照旧有效。
 
 > 准则（2026-12-01，总仓库 `docs/decisions/0017`，见 `CLAUDE.md`「二」「三」）：引擎的会话能直接改用到它的 App（Pith、Pomelo、Peck；直接、间接用到和正在接的都算），动之前必读 App 的 `CLAUDE.md`、照它的规矩做；App 没在做新版时改钉、改接口算补丁号，照 App 的规矩装正式版。所有引用统一钉最新 tag，用法的差别写进文档。
 
@@ -22,6 +22,12 @@
 - 没真跑 Mathpix（这版不花钱）。
 
 ## 等站主
+
+- **push v1.0.3**（engine-core `v0.5.1` 已推；推了以后 Pith、Pomelo、Peck 才能换回钉 tag）：
+
+  ```bash
+  cd ~/Documents/GitHub/personal-engine-studio/engine-pdf && git push origin main && git push origin v1.0.3
+  ```
 
 1. **push**：engine-pdf 这一笔交接；Pith、Pomelo、Peck 这一轮的提交（见各自的 `HANDOFF.md`）。
 

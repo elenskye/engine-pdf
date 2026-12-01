@@ -302,8 +302,8 @@ dependencies = [
 
 [[package]]
 name = "engine-core"
-version = "0.5.0"
-source = "git+https://github.com/elenskye/engine-core?tag=v0.5.0#ce9d88eab4ebad6cfad2f4401a00076f38223279"
+version = "0.5.1"
+source = "git+https://github.com/elenskye/engine-core?tag=v0.5.1#0936a7d9f4d83a12d2f8a2ff41415d73ee607c08"
 dependencies = [
  "serde",
  "serde_json",
@@ -316,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "engine-pdf"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "engine-core",
  "log",
