@@ -1,5 +1,7 @@
 # 0001 分工、版本与 1.0 的范围
 
+> 后来改了：1.0.0 是完全体的标志，不冻结公共接口，见总仓库 `docs/decisions/0015`、`0017`。
+
 2026-11-24 站主定（ASK）。
 
 - **分工**：照 brief，Claude Code 出设计稿和分 Phase 的计划；之后每个 Phase 由 Codex 照 `AGENTS.md`（= `CLAUDE.md`）实施，Claude 审核、补测试、commit、打 tag。Codex 不 commit、不打 tag、不 push。

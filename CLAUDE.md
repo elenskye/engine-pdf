@@ -62,21 +62,30 @@ engine-pdf 是 Peck、Pith、Pomelo 共用的 Mac PDF 引擎（独立 Rust 库�
 | Codex | 站主的 Mac，本仓库主目录（不开 worktree） | 照 `ROADMAP.md` 当前 Phase 实施；做完写 `HANDOFF.md`，另列公共接口的变化、没验的、要 Claude 核对的事 | commit、打 tag、push；和 Claude 同时改同一批文件 |
 
 - 引擎都只在本机开发，不用云端（2026-11-29 站主定，总仓库 `docs/decisions/0014`）。
-- 接入某个 App（Peck、Pith、Pomelo）的改动在那个 App 的仓库里做，守它自己的 `CLAUDE.md`（版本、Git、边界）。在引擎仓库的会话里，三个 App 仓库只读。
+- 接入某个 App（Peck、Pith、Pomelo）的改动在那个 App 的仓库里做，守它自己的 `CLAUDE.md`（版本、Git、边界）。引擎的会话也能直接改用到它的 App，见下面「改用到它的 App」。
 
 ### 改用到的引擎（2026-11-27 站主定，总仓库 `docs/decisions/0009`）
 
-- **能改谁**：一个引擎或 App 用到另一个引擎（`Cargo.toml` 里依赖它，或当期版本正在接它），它的本机会话就能直接改那个引擎、照那边的规矩提交和打 tag，不用另开会话、不用先问；隔几层用到的也算（Pith → engine-pdf → engine-core）。反过来不行：引擎的会话里 App 仓库只读，没用到的引擎也只读。
+- **能改谁**：一个引擎或 App 用到另一个引擎（`Cargo.toml` 里依赖它，或当期版本正在接它），它的本机会话就能直接改那个引擎、照那边的规矩提交和打 tag，不用另开会话、不用先问；隔几层用到的也算（Pith → engine-pdf → engine-core）。没用到的引擎只读。引擎的会话改 App 见下一节。
 - **先读**：动之前读那个引擎的 `CLAUDE.md`、`HANDOFF.md`、`ROADMAP.md`；`git status` 里有别人没提交的改动，不动、先问。
 - **照它的规矩**：检查、版本、Git、边界都按被改引擎的 `CLAUDE.md`；分工照它的「二」（本机 Claude commit、打 tag，Codex 只改文件、交本机 Claude 审）。它的 `CHANGELOG.md`、`HANDOFF.md` 照常更新。
-- **接口**：加新接口、修 Bug 直接做；改名、删掉、改已有行为这类会让它别的调用方升级时要跟着改的，先问站主。
+- **接口**：加新接口、修 Bug 直接做。改名、删掉、改已有行为（调用方要跟着改的）：引擎的会话直接改，同一轮把所有用到它的引擎和 App 都改好、检查都过才算做完；会改变 App 里站主看得见的行为、界面的先问站主（2026-12-01 站主定，`docs/decisions/0017`）。App 的会话改不了别的 App，所以在 App 的会话里改引擎已有的接口照旧先问，或者只加不改。
 - **版本**：被改引擎的版本号照它自己的走。修 Bug、小改升补丁号，做完就打 tag；新增功能升次版本号，计划写进调用方当期的 Phase 计划（站主看那一份就够），那部分做完就打 tag。
 - **先后**：被改引擎先提交、打 tag，调用方再钉新 tag。新 tag 推上 GitHub 之前，调用方可以在 `Cargo.toml` 加 `[patch."https://github.com/elenskye/engine-<名>"]` 指本机路径接着开发和提交，`HANDOFF.md` 记一笔；调用方发版（打 tag、App 装正式版）前改回钉已推上去的 tag。每轮汇报按仓库列 commit 和 tag，写清先推哪个（被用的先推）。
+
+### 改用到它的 App（2026-12-01 站主定，总仓库 `docs/decisions/0017`）
+
+- **能改谁**：引擎的本机会话能直接编辑、更新、提交用到这个引擎的 App：`Cargo.toml` 直接依赖它的、依赖的引擎又依赖它的（engine-core → engine-pdf → Pith），和当期版本正在接它的。改钉、跟着改调用的代码、优化接口都行，不用另开会话、不用先问。App 在 `~/Documents/GitHub/pith`、`~/Documents/GitHub/pomelo`、`~/Documents/GitHub/personal-cli-studio/peck`。
+- **先读**：动之前**必须**读 App 的 `CLAUDE.md`，再读它说的交接和计划（`HANDOFF.md`、路线图）；`git status` 里有别人没提交的改动，不动、先问。
+- **照 App 的规矩**：检查、Git（提交说明、不署名、push 由站主）、边界、数据目录、文档和交接都按 App 的 `CLAUDE.md`。App 的改动由本机 Claude 做、提交；Codex 只在引擎仓库里实施。
+- **版本**：App 正在做某一版，改动算进那一版（提交 `v<当期版本>: …`，写进它的计划和交接）；App 没在做新版时，改钉、改接口算补丁号（如 1.3.0 → 1.3.1），不用先问程度。要给 App 加功能、改它的界面和站主看得见的行为，先问站主。
+- **正式版**：照 App 的规矩：补丁号做完自动更新正式版（先做 App 要求的升级测试）。钉的 tag 要已经推上 GitHub；没推就先用 `[patch]` 指本机路径提交，正式版等站主推了、换回钉 tag 再装，交接里记「等推」。
+- **汇报**：按仓库列 commit 和 tag，写清先推哪个（被用的引擎先推，App 最后）。
 
 ## 三、版本
 
 - 版本号 `x.y.z`，写在 `Cargo.toml`（和 `Cargo.lock`）里，`src/lib.rs` 的版本测试一起改。从 0.1.0 起。
-- **1.0.0 是完成体**：引擎完成，用到它的 App 都换成调引擎、删掉各自的重复实现、通过验收。
+- **1.0.0 是完全体的标志**：引擎做完，用到它的 App 都换成调引擎、删掉各自的重复实现、通过验收；从开发状态转为维护状态。**不冻结**：之后照常修 Bug、按 App 的需要改接口（「二」），版本照下表；大的新功能先问站主。不为 1.x 定「只加不改」（2026-12-01 站主定，`docs/decisions/0017`；engine-pdf 先这样，见 `0015`）。
 
 | 程度 | 例子 | 分 Phase | 发版（打 tag） |
 | --- | --- | --- | --- |
@@ -86,6 +95,7 @@ engine-pdf 是 Peck、Pith、Pomelo 共用的 Mac PDF 引擎（独立 Rust 库�
 
 - **发版** = `./scripts/check.sh` 通过 → 更新 `CHANGELOG.md` → commit → 打 tag `v<版本>`（本机 Claude 打）→ `./scripts/clean.sh --release --yes`（「五」「清理」）。push（含 tag）由站主做。App 钉的是 tag，发出去的 tag 永远不改、不删。
 - App 这样引用：`engine-<名> = { git = "https://github.com/elenskye/engine-<名>", tag = "v0.x.y" }`。升级改 tag，回退改回上一个。
+- **统一钉最新版本**（2026-12-01 站主定，`docs/decisions/0017`）：所有 App 和引擎引用一个引擎，都钉它最新的 tag，即使用到的接口、开的 feature 不一样。差别写进文档：调用方在自己的文档里写开哪些 feature、用哪些工具（App 的架构文档、引擎的 `README.md`），被用的引擎在 `docs/toolkit.md` 写各 App 怎么接的那一节列清楚（开哪些 feature、用哪些工具）。引擎发了新版，发版的会话同一轮把所有用到它的引擎和 App 改钉新 tag（「二」）。
 - 每次接入是 App 自己的一个版本，程度到时问站主；引擎为接入补的改动跟着当期版本发。同一个 App 一次只接一个引擎，两个引擎刚好同时要接同一个 App，就并进 App 的同一个版本。
 - **引擎带的大文件**（2026-11-28 站主定，总仓库 `docs/decisions/0012`）：预编译库、模型、字典这类不进 Git 的大文件，由引擎下载、编译，放在它自己的 `local/`，README 写清怎么准备、哪个版本、用哪个环境变量指。App 要用时**放一份 APFS 克隆**：`cp -c` 到自己不进 Git 的文件夹（如 `src-tauri/vendor/<名>/`），构建指这份克隆（`.cargo/config.toml` 的 `[env]`，`relative = true`）；克隆写成 App 的脚本，已经有就跳过。同一块盘上不多占空间，引擎那边删掉、换版本也不影响 App。不软链、不跨仓库指路径、不另下载一份。引擎换了大文件的版本，写进 `CHANGELOG.md`「App 升级要改什么」，App 升 tag 时删掉旧克隆、重跑脚本。例：engine-pdf 的 PDFium（`local/pdfium/`）→ Pomelo 的 `scripts/pdfium.sh`。
 
